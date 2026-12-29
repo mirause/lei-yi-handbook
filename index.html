@@ -297,6 +297,22 @@
       padding: 12px 12px calc(120px + env(safe-area-inset-bottom)) 40px;
     }
   }
+
+  /* 側欄：只用 transform 滑動，內容區只重排一次 */
+  aside.sidebar, aside.sidebar.collapsed {
+    position: absolute; left: 30px; top: 0; bottom: 0; width: 295px; max-width: calc(100vw - 46px);
+    height: auto; overflow: hidden; border-right: 1px solid var(--border);
+    transition: transform .16s ease-out, visibility 0s;
+  }
+  aside.sidebar.collapsed { transform: translateX(calc(-100% - 50px)); visibility: hidden; box-shadow: none; transition: transform .16s ease-out, visibility 0s .16s; }
+  .side-rail { backdrop-filter: none; }
+  .rail-toggle { flex: 1; width: 100%; font-size: 12px; }
+  button, .tree-item, .tree-folder { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+  .side-rail button { touch-action: none; }
+  @media (min-width: 769px) {
+    aside.sidebar:not(.collapsed) ~ main.content { margin-left: 325px; padding-left: 18px; }
+  }
+  @media (prefers-reduced-motion: reduce) { aside.sidebar, aside.sidebar.collapsed { transition: none; } }
 </style>
 </head>
 <body>
@@ -389,13 +405,20 @@ const defaultState = {
 };
 
 let state = loadState();
+function todayStr() {
+  const d = new Date();
+  return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0,10);
+}
 function loadState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     return raw ? { ...defaultState, ...JSON.parse(raw) } : structuredClone(defaultState);
   } catch { return structuredClone(defaultState); }
 }
-function saveState() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+function saveState() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+  catch { if (!saveState.warned) { saveState.warned = true; alert('無法儲存到瀏覽器，請用「匯出」備份資料'); } }
+}
 
 const themes = [
   'light', 'ocean', 'warm', 'forest', 'lavender', 'rose', 'slate', 'mint',
@@ -422,7 +445,7 @@ function exportData() {
   const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `青少年糖尿病照護_${new Date().toISOString().slice(0,10)}.json`;
+  a.download = `青少年糖尿病照護_${todayStr()}.json`;
   a.click();
 }
 function importData(e) {
@@ -455,8 +478,8 @@ function scrollContent(delta) {
   rail.addEventListener('touchmove', (e) => {
     if (!e.touches.length) return;
     const y = e.touches[0].clientY;
-    const dy = lastY - y;
-    if (Math.abs(y - startY) > 6) moved = true;
+    const dy = moved || Math.abs(y - startY) > 14 ? lastY - y : 0;
+    if (Math.abs(y - startY) > 14) moved = true;
     document.getElementById('mainContent').scrollTop += dy * 1.4;
     lastY = y;
   }, { passive: true });
@@ -716,7 +739,7 @@ function renderTree(q = '') {
     if (!list.length) return '';
     return `
       <div class="tree-group ${kw || g.open ? 'open' : ''}" id="tg-${gi}">
-        <div class="tree-folder" onclick="document.getElementById('tg-${gi}').classList.toggle('open')">📁 ${g.folder}</div>
+        <div class="tree-folder" onclick="TREE_DATA[${gi}].open = document.getElementById('tg-${gi}').classList.toggle('open')">📁 ${g.folder}</div>
         <div class="tree-children">
           ${list.map(it => `<div class="tree-item ${currentPageId===it.id?'active':''}" onclick="openPage('${it.id}'); if(window.innerWidth<=768) toggleSidebar();">📄 ${it.label}</div>`).join('')}
         </div>
@@ -795,7 +818,7 @@ const PAGES = {
       </div>
       <p style="font-size:12.5px;color:var(--muted)">* 以上數值與目標區間僅供衛教介面展示，實際個人治療目標應由兒童內分泌醫療團隊設定。</p>
       <h2>今日備註（自動存於本機）</h2>
-      <textarea style="width:100%;min-height:70px;padding:10px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text)" oninput="state.noteToday=this.value;saveState()">${state.noteToday}</textarea>
+      <textarea style="width:100%;min-height:70px;padding:10px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text)" oninput="state.noteToday=this.value;saveState()">${escapeHtml(state.noteToday)}</textarea>
       <div style="margin-top:14px;font-size:12.5px;color:var(--muted)">
         醫學參考：<a href="https://diabetesjournals.org/care/article/49/Supplement_1/S297/163923/14-Children-and-Adolescents-Standards-of-Care-in" target="_blank">ADA Standards of Care 2026</a> ｜ <a href="https://www.ispad.org/" target="_blank">ISPAD Guidelines</a> ｜ <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC11835602/" target="_blank">ADA School Care</a>
       </div>`;
@@ -1043,7 +1066,7 @@ const PAGES = {
     <div class="breadcrumb">04 血糖監控 / 每日血糖日誌</div>
     <h1 class="page-title">每日血糖日誌（本機儲存）</h1>
     <div class="form-row">
-      <div class="form-group"><label>日期</label><input type="date" id="glDate" value="${new Date().toISOString().slice(0,10)}"></div>
+      <div class="form-group"><label>日期</label><input type="date" id="glDate" value="${todayStr()}"></div>
       <div class="form-group"><label>時間</label><input type="time" id="glTime" value="12:00"></div>
       <div class="form-group"><label>時段</label><select id="glSlot"><option>起床</option><option>早餐前</option><option>早餐後</option><option>午餐前</option><option>午餐後</option><option>晚餐前</option><option>晚餐後</option><option>睡前</option><option>凌晨</option></select></div>
       <div class="form-group"><label>血糖</label><input type="number" id="glVal" placeholder="135"></div>
@@ -1057,7 +1080,7 @@ const PAGES = {
       ${state.glucoseLogs.slice().reverse().map((l,idx)=>{
         const rIdx = state.glucoseLogs.length-1-idx;
         const c = l.value<70?'badge-red':(l.value>180?'badge-yellow':'badge-green');
-        return `<tr><td>${l.date} ${l.time}</td><td>${l.slot}</td><td><span class="badge ${c}">${l.value}</span></td><td>${l.trend}</td><td>${l.carbs}g</td><td>${l.insulin||''} ${l.note||''}</td><td><button class="btn-outline" onclick="state.glucoseLogs.splice(${rIdx},1);saveState();openPage('04-log')">刪</button></td></tr>`;
+        return `<tr><td>${l.date} ${l.time}</td><td>${l.slot}</td><td><span class="badge ${c}">${l.value}</span></td><td>${l.trend}</td><td>${l.carbs}g</td><td>${escapeHtml(l.insulin||'')} ${escapeHtml(l.note||'')}</td><td><button class="btn-outline" onclick="if(confirm(\'確定刪除這筆紀錄？\'))state.glucoseLogs.splice(${rIdx},1);saveState();openPage('04-log')">刪</button></td></tr>`;
       }).join('')}
     </table></div>`,
   '04-diff': () => `<div class="breadcrumb">04 血糖監控 / CGM不等於血糖機</div><h1 class="page-title">非常重要：CGM 不等於指尖血糖機</h1><div class="callout danger">症狀與 CGM 不符、血糖快速變化、懷疑低血糖或感測器異常時，請務必使用指尖血糖機確認。</div>`,
@@ -1109,8 +1132,20 @@ const PAGES = {
     <h1 class="page-title">學校生活與緊急照護計畫</h1>
     <ul><li>上課／考試允許必要血糖監測與低血糖處理。</li><li>學校緊急照護包：血糖機、CGM 設備、快補糖食物、胰島素、注射用品、緊急處置計畫與升糖素（必要時）。</li></ul>`,
 
-  '10-hypo': () => `<div class="breadcrumb">10 緊急狀況 / 低血糖</div><h1 class="page-title">低血糖處理（15-15 原則）</h1><div class="callout danger">血糖 &lt; 70 mg/dL：補充 15g 快速糖分 → 等 15 分鐘複測；意識不清勿灌食，立即送醫或依醫囑使用升糖素。</div>`,
-  '10-dka': () => `<div class="breadcrumb">10 緊急狀況 / 高血糖與酮酸中毒</div><h1 class="page-title">高血糖、酮體升高、DKA 與生病日</h1><p>生病日不可自行停用長效胰島素；出現噁心、嘔吐、腹痛、呼吸急促或嗜睡立即就醫。</p>`,
+  '10-hypo': () => `<div class="breadcrumb">10 緊急狀況 / 低血糖</div><h1 class="page-title">低血糖處理（15-15 原則）</h1>
+<div class="callout danger"><strong>昏迷、抽搐或無法吞嚥：</strong>不可餵食餵水。讓病人側躺，打 119，有升糖素就照醫囑使用。</div>
+<h2>清醒、能吞嚥（血糖 &lt; 70 mg/dL）</h2><ol>
+<li>吃約 15 g 快速糖：葡萄糖片（看包裝換算）、含糖果汁或汽水約 150 mL，或砂糖 15 g。</li>
+<li>15 分鐘後複測；仍 &lt; 70 就再吃一次。</li>
+<li>回升後，若 1 小時內不會用餐，補一份點心。</li></ol>
+<div class="callout warn">兒童青少年常以每公斤 0.3 g 計算（體重不到 50 kg 會少於 15 g），請依醫療團隊指示。巧克力、餅乾升糖慢，不適合急救。血糖 &lt; 54 mg/dL 屬嚴重偏低，立即處理並告知醫師。</div>`,
+
+  '10-dka': () => `<div class="breadcrumb">10 緊急狀況 / 高血糖與酮酸中毒</div><h1 class="page-title">高血糖、酮體升高、DKA 與生病日</h1>
+<div class="callout danger"><strong>立即就醫：</strong>持續嘔吐（超過 2 小時）、腹痛、呼吸深快、呼氣有水果味、嗜睡或意識混亂，或血酮 ≥ 3.0 mmol/L。</div>
+<h2>生病日</h2><ul><li>不可自行停打長效（基礎）胰島素。</li><li>血糖持續 &gt; 250 mg/dL 或身體不適時，每 2–4 小時測血糖與血酮。</li><li>少量多次補水。</li></ul>
+<h2>血酮（mmol/L）</h2><div class="table-wrap"><table style="min-width:0"><tr><th>數值</th><th>怎麼做</th></tr>
+<tr><td>&lt; 0.6</td><td>正常，持續觀察</td></tr><tr><td>0.6–1.4</td><td>補水、2 小時內複測、聯絡醫療團隊調整胰島素</td></tr>
+<tr><td>1.5–2.9</td><td>立刻聯絡醫療團隊</td></tr><tr><td>≥ 3.0</td><td>直接掛急診</td></tr></table></div>`,
 
   '11-follow': () => `<div class="breadcrumb">11 長期追蹤 / 追蹤項目</div><h1 class="page-title">長期追蹤項目</h1><p>每 3 個月追蹤 HbA1c 與生長發育；依醫囑追蹤 C-peptide、胰臟自體抗體、腎功能、眼睛檢查、甲狀腺與血脂。</p>`
 };
@@ -1147,7 +1182,7 @@ function addGlucoseLog() {
   saveState(); openPage('04-log');
 }
 function addExLog() {
-  state.exerciseLogs.push({ date: new Date().toISOString().slice(0,10), activity: document.getElementById('exName').value, duration: Number(document.getElementById('exMin').value||0), preBG: Number(document.getElementById('exPre').value||0), postBG: Number(document.getElementById('exPost').value||0) });
+  state.exerciseLogs.push({ date: todayStr(), activity: document.getElementById('exName').value, duration: Number(document.getElementById('exMin').value||0), preBG: Number(document.getElementById('exPre').value||0), postBG: Number(document.getElementById('exPost').value||0) });
   saveState(); openPage('07-exercise');
 }
 function importCGMCsv(e) {
@@ -1158,7 +1193,7 @@ function importCGMCsv(e) {
     r.result.split(/\r?\n/).forEach(line => {
       const m = line.match(/(\d{1,2}:\d{2}).*?,(\d{2,3})/);
       if (m && Number(m[2])>=35 && Number(m[2])<=500) {
-        state.glucoseLogs.push({ date: new Date().toISOString().slice(0,10), time: m[1], slot: 'CGM', value: Number(m[2]), trend: '→', carbs: 0, note: 'CSV' });
+        state.glucoseLogs.push({ date: todayStr(), time: m[1], slot: 'CGM', value: Number(m[2]), trend: '→', carbs: 0, note: 'CSV' });
         n++;
       }
     });
@@ -1270,10 +1305,13 @@ function collapseSidebar() {
 (function bindContentAutoCollapse() {
   const mainEl = document.getElementById('mainContent');
   if (!mainEl) return;
-  mainEl.addEventListener('pointerdown', () => {
+  mainEl.addEventListener('click', () => {
     collapseSidebar();
   }, { passive: true });
 })();
+
+document.addEventListener('keydown', e => { if (e.key === 'Escape') collapseSidebar(); });
+if (window.innerWidth <= 768) collapseSidebar();
 
 renderTree();
 openPage('dashboard');
