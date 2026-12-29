@@ -442,7 +442,9 @@ function cycleTheme() {
 applyTheme();
 
 function exportData() {
-  const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+  const txt = JSON.stringify(state, null, 2);
+  if (window.AndroidBridge && AndroidBridge.saveFile) { AndroidBridge.saveFile(`青少年糖尿病照護_${todayStr()}.json`, btoa(unescape(encodeURIComponent(txt)))); return; }
+  const blob = new Blob([txt], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = `青少年糖尿病照護_${todayStr()}.json`;
