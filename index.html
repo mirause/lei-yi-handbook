@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>青少年初次確診糖尿病：住院檢查、治療與生活照護互動式衛教系統</title>
+<title>伊的手冊</title>
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#be3c5a"><link rel="apple-touch-icon" href="icon-192.png">
 <style>
   :root {
@@ -21,16 +21,22 @@
     --red: #dc2626;
     --card-shadow: 0 2px 8px rgba(15,23,42,0.06);
   }
-  [data-theme="dark"] {
-    --bg: #0f172a; --panel: #1e293b; --sidebar-bg: #162032;
-    --text: #f1f5f9; --muted: #94a3b8; --border: #334155;
-    --accent: #14b8a6; --accent-light: #134e4a; --accent-hover: #2dd4bf;
-  }
-  [data-theme="warm"] {
-    --bg: #fdf8f3; --panel: #ffffff; --sidebar-bg: #f5ede4;
-    --text: #3b2f2f; --muted: #7c6a6a; --border: #e6d8c9;
-    --accent: #c2410c; --accent-light: #ffedd5; --accent-hover: #ea580c;
-  }
+  /* 16 Themes */
+  [data-theme="ocean"] { --bg:#f0f9ff; --panel:#ffffff; --sidebar-bg:#e0f2fe; --text:#0c4a6e; --muted:#475569; --border:#bae6fd; --accent:#0369a1; --accent-light:#e0f2fe; --accent-hover:#0284c7; }
+  [data-theme="warm"] { --bg:#fdf8f3; --panel:#ffffff; --sidebar-bg:#f5ede4; --text:#3b2f2f; --muted:#7c6a6a; --border:#e6d8c9; --accent:#c2410c; --accent-light:#ffedd5; --accent-hover:#ea580c; }
+  [data-theme="forest"] { --bg:#f2f8f4; --panel:#ffffff; --sidebar-bg:#e4efe7; --text:#1a3626; --muted:#526b5c; --border:#c8dccf; --accent:#15803d; --accent-light:#dcfce7; --accent-hover:#16a34a; }
+  [data-theme="lavender"] { --bg:#f7f5ff; --panel:#ffffff; --sidebar-bg:#ede9fe; --text:#2e1065; --muted:#6b5b95; --border:#ddd6fe; --accent:#6d28d9; --accent-light:#ede9fe; --accent-hover:#7c3aed; }
+  [data-theme="rose"] { --bg:#fff5f7; --panel:#ffffff; --sidebar-bg:#ffe4e6; --text:#4c0519; --muted:#884458; --border:#fecdd3; --accent:#be123c; --accent-light:#ffe4e6; --accent-hover:#e11d48; }
+  [data-theme="slate"] { --bg:#f1f5f9; --panel:#ffffff; --sidebar-bg:#e2e8f0; --text:#1e293b; --muted:#475569; --border:#cbd5e1; --accent:#334155; --accent-light:#e2e8f0; --accent-hover:#475569; }
+  [data-theme="mint"] { --bg:#f0fdfa; --panel:#ffffff; --sidebar-bg:#ccfbf1; --text:#134e4a; --muted:#4b716d; --border:#99f6e4; --accent:#0d9488; --accent-light:#ccfbf1; --accent-hover:#14b8a6; }
+  [data-theme="amber"] { --bg:#fffbeb; --panel:#ffffff; --sidebar-bg:#fef3c7; --text:#451a03; --muted:#78552b; --border:#fde68a; --accent:#b45309; --accent-light:#fef3c7; --accent-hover:#d97706; }
+  [data-theme="indigo"] { --bg:#eef2ff; --panel:#ffffff; --sidebar-bg:#e0e7ff; --text:#1e1b4b; --muted:#4f4c7a; --border:#c7d2fe; --accent:#4338ca; --accent-light:#e0e7ff; --accent-hover:#4f46e5; }
+  [data-theme="sand"] { --bg:#f7f3eb; --panel:#fffdf9; --sidebar-bg:#ece5d5; --text:#3e372c; --muted:#726857; --border:#d9cfbc; --accent:#85582f; --accent-light:#f0e5d5; --accent-hover:#9a6b3e; }
+  [data-theme="dark"] { --bg:#0f172a; --panel:#1e293b; --sidebar-bg:#162032; --text:#f1f5f9; --muted:#94a3b8; --border:#334155; --accent:#14b8a6; --accent-light:#134e4a; --accent-hover:#2dd4bf; }
+  [data-theme="midnight"] { --bg:#090d16; --panel:#111827; --sidebar-bg:#0d1321; --text:#e5e7eb; --muted:#9ca3af; --border:#1f2937; --accent:#60a5fa; --accent-light:#1e3a5f; --accent-hover:#93c5fd; }
+  [data-theme="dracula"] { --bg:#21222c; --panel:#282a36; --sidebar-bg:#1e1f29; --text:#f8f8f2; --muted:#a4a8c7; --border:#44475a; --accent:#bd93f9; --accent-light:#3c3255; --accent-hover:#caa6fa; }
+  [data-theme="forest-dark"] { --bg:#0b1914; --panel:#12261e; --sidebar-bg:#0e1e18; --text:#e6f4ee; --muted:#8eb3a2; --border:#1f4032; --accent:#34d399; --accent-light:#134e3a; --accent-hover:#6ee7b7; }
+  [data-theme="coffee-dark"] { --bg:#1c1613; --panel:#29201c; --sidebar-bg:#211915; --text:#f3eae4; --muted:#b8a598; --border:#42342d; --accent:#f59e0b; --accent-light:#4a3319; --accent-hover:#fbbf24; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body {
     height: 100dvh;
@@ -50,14 +56,40 @@
     color: #fff;
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    justify-content: flex-start;
     padding: 6px 12px;
-    gap: 8px;
+    gap: 10px;
     flex-shrink: 0;
     z-index: 30;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    white-space: nowrap;
   }
   .brand { font-weight: 700; font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .header-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .header-actions {
+    display: flex; align-items: center; gap: 6px; flex-wrap: nowrap;
+    overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: thin;
+    padding-bottom: 2px; max-width: 100%;
+  }
+  .header-actions::-webkit-scrollbar { height: 4px; }
+  .header-actions::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.35); border-radius: 4px; }
+  .header-actions .btn, .header-actions select, .header-actions input { flex-shrink: 0; }
+  .top-search-wrap { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+  .top-search-input {
+    width: 185px; padding: 4px 9px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.45);
+    background: rgba(255,255,255,0.95); color: #1f2937; font-size: 12.5px; outline: none;
+  }
+  .theme-select {
+    padding: 4px 6px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.45);
+    background: rgba(255,255,255,0.18); color: #fff; font-size: 12px; cursor: pointer;
+  }
+  .theme-select option { color: #1f2937; background: #ffffff; }
+  mark.search-hl { background: #fef08a; color: #111827; padding: 0 2px; border-radius: 3px; }
+  .sr-card {
+    padding: 12px 14px; border: 1px solid var(--border); border-radius: 8px;
+    background: var(--bg); margin-bottom: 10px; cursor: pointer;
+  }
+  .sr-card:hover { border-color: var(--accent); background: var(--panel); }
   .btn {
     border: 1px solid rgba(255,255,255,0.35);
     background: rgba(255,255,255,0.14);
@@ -129,8 +161,10 @@
     top: 25dvh;
     height: 50dvh;
     width: 30px;
-    background: rgba(15, 118, 110, 0.92);
-    color: #fff;
+    background: rgba(15, 118, 110, 0.14);
+    color: var(--accent);
+    border: 1px solid rgba(15, 118, 110, 0.22);
+    border-left: none;
     border-radius: 0 12px 12px 0;
     z-index: 40;
     display: flex;
@@ -138,9 +172,15 @@
     align-items: center;
     justify-content: space-between;
     padding: 8px 0;
-    box-shadow: 2px 2px 10px rgba(0,0,0,0.22);
+    box-shadow: none;
+    backdrop-filter: blur(2px);
     touch-action: none;
     user-select: none;
+    transition: background 0.2s ease, color 0.2s ease;
+  }
+  .side-rail:hover, .side-rail:active {
+    background: rgba(15, 118, 110, 0.35);
+    color: #fff;
   }
   .rail-arrow {
     width: 100%;
@@ -159,9 +199,9 @@
     writing-mode: vertical-rl;
     font-size: 11px;
     letter-spacing: 2px;
-    background: rgba(255,255,255,0.18);
+    background: rgba(255,255,255,0.22);
     border: none;
-    color: #fff;
+    color: inherit;
     padding: 8px 2px;
     border-radius: 6px;
     cursor: pointer;
@@ -262,13 +302,34 @@
 <body>
 
 <header>
-  <div class="brand">🩺 青少年糖尿病照護手冊（完整版）</div>
+  <div class="brand">🩺 伊的手冊</div>
   <div class="header-actions">
+    <div class="top-search-wrap">
+      <input type="search" id="globalSearchInput" class="top-search-input" placeholder="全文搜尋（標題、內文、餐點、食材...）" onkeydown="if(event.key==='Enter') runFullTextSearch(this.value)">
+      <button class="btn" onclick="runFullTextSearch(document.getElementById('globalSearchInput').value)">🔍 搜尋</button>
+    </div>
     <button class="btn" onclick="openPage('dashboard')">儀表板</button>
     <button class="btn" onclick="openPage('06-core')">飲食原則</button>
     <button class="btn" onclick="openPage('06-meals30')">100道餐點</button>
     <button class="btn" onclick="openPage('06-gi-gl')">GI/GL穀物</button>
-    <button class="btn" onclick="cycleTheme()">主題</button>
+    <select id="themeSelect" class="theme-select" title="選擇主題佈景（16種）" onchange="setTheme(this.value)">
+      <option value="light">1. 清爽淺色</option>
+      <option value="ocean">2. 海洋藍</option>
+      <option value="warm">3. 暖陽杏</option>
+      <option value="forest">4. 森林綠</option>
+      <option value="lavender">5. 薰衣草紫</option>
+      <option value="rose">6. 玫瑰粉</option>
+      <option value="slate">7. 岩灰商務</option>
+      <option value="mint">8. 薄荷青</option>
+      <option value="amber">9. 琥珀暖金</option>
+      <option value="indigo">10. 靛藍書卷</option>
+      <option value="sand">11. 羊皮紙沙</option>
+      <option value="dark">12. 深海暗黑</option>
+      <option value="midnight">13. 午夜藍</option>
+      <option value="dracula">14. 德古拉紫黑</option>
+      <option value="forest-dark">15. 深林暗綠</option>
+      <option value="coffee-dark">16. 濃縮咖啡黑</option>
+    </select>
     <button class="btn" onclick="exportData()">匯出</button>
     <button class="btn" onclick="document.getElementById('importFile').click()">匯入</button>
     <input type="file" id="importFile" accept=".json" style="display:none" onchange="importData(event)">
@@ -336,10 +397,20 @@ function loadState() {
 }
 function saveState() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
 
-const themes = ['light', 'warm', 'dark'];
+const themes = [
+  'light', 'ocean', 'warm', 'forest', 'lavender', 'rose', 'slate', 'mint',
+  'amber', 'indigo', 'sand', 'dark', 'midnight', 'dracula', 'forest-dark', 'coffee-dark'
+];
 function applyTheme() {
-  if (state.theme === 'light') document.documentElement.removeAttribute('data-theme');
-  else document.documentElement.setAttribute('data-theme', state.theme);
+  const t = themes.includes(state.theme) ? state.theme : 'light';
+  if (t === 'light') document.documentElement.removeAttribute('data-theme');
+  else document.documentElement.setAttribute('data-theme', t);
+  const sel = document.getElementById('themeSelect');
+  if (sel) sel.value = t;
+}
+function setTheme(t) {
+  state.theme = themes.includes(t) ? t : 'light';
+  applyTheme(); saveState();
 }
 function cycleTheme() {
   state.theme = themes[(themes.indexOf(state.theme) + 1) % themes.length];
@@ -538,7 +609,6 @@ const FOOD_DB = [
   { name: '葵瓜子（原味約 15g）', gi: 20, carbs: 3, kcal: 88, glBase: 1, serve: '15g', tier: '推薦', alt: '避免焦糖、甘草調味瓜子', insNote: '富含維生素E，適合撒沙拉' },
   { name: '南瓜子（原味約 15g）', gi: 25, carbs: 2, kcal: 84, glBase: 1, serve: '15g', tier: '推薦', alt: '原味烘烤佳', insNote: '富含鎂與鋅，低碳高飽足' }
 ];
-
 
 const GRAINS_15 = [
   { id: 'G001', name: '糙米', en: 'Brown rice', gi: '68', giNum: 68, carbs: 76.3, fiber: 3.6, avail30: 21.8, gl30: '14.8', glClass: '中', serve: '20–30g', tip: '可替代白米', tier: '適合搭配', ratio: 3.0 },
@@ -802,7 +872,6 @@ const PAGES = {
     </div>
     <div class="table-wrap"><table><thead><tr><th>食物與份量</th><th>分級</th><th>GI</th><th>碳水</th><th>熱量</th><th>GL</th><th>替代建議</th><th>胰島素搭配提醒</th></tr></thead><tbody id="foodTbody"></tbody></table></div>`,
 
-  
   '06-gi-gl': () => `
     <div class="breadcrumb">06 糖尿病飲食 / GI/GL 概念與 15 種穀物比較</div>
     <h1 class="page-title">GI / GL 介紹與 15 種穀物營養及升糖負荷比較</h1>
@@ -1098,7 +1167,6 @@ function importCGMCsv(e) {
   r.readAsText(f);
 }
 
-
 function calcGrainConv() {
   const g = GRAINS_15[Number(document.getElementById('convGrain')?.value || 0)];
   const mode = document.getElementById('convMode')?.value || 'raw';
@@ -1131,6 +1199,81 @@ function calcMixPot() {
   box.innerHTML = `原料總生重：<strong>${rawTotal.toFixed(0)} g</strong> → 整鍋熟飯：<strong>${cookedTotal.toFixed(0)} g</strong>（實際倍率 ${(rawTotal>0?cookedTotal/rawTotal:0).toFixed(2)}）<br>
     整鍋總碳水：<strong>${totalCarbs.toFixed(1)} g</strong>｜每 100g 熟飯碳水：<strong>${per100.toFixed(2)} g</strong>｜每 150g（約一碗）碳水：<strong>${per150.toFixed(1)} g</strong>`;
 }
+
+function escapeHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function highlightKw(text, kw) {
+  if (!kw) return escapeHtml(text);
+  const esc = kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return escapeHtml(text).replace(new RegExp(esc, 'gi'), m => `<mark class="search-hl">${m}</mark>`);
+}
+function runFullTextSearch(rawKw) {
+  const kw = (rawKw || '').trim();
+  const el = document.getElementById('pageContent');
+  if (!kw) { openPage(currentPageId || 'dashboard'); return; }
+  const q = kw.toLowerCase();
+  const results = [];
+
+  const seen = new Set();
+  TREE_DATA.forEach(g => g.items.forEach(it => {
+    if (seen.has(it.id) || !PAGES[it.id]) return;
+    seen.add(it.id);
+    const tmp = document.createElement('div');
+    tmp.innerHTML = PAGES[it.id]();
+    const txt = (tmp.textContent || tmp.innerText || '').replace(/\s+/g, ' ').trim();
+    const idx = txt.toLowerCase().indexOf(q);
+    if (it.label.toLowerCase().includes(q) || idx !== -1) {
+      const start = Math.max(0, (idx === -1 ? 0 : idx) - 45);
+      const snippet = (start > 0 ? '…' : '') + txt.slice(start, start + 130) + (start + 130 < txt.length ? '…' : '');
+      results.push({ type: '章節頁面', title: `${g.folder} / ${it.label}`, snippet, action: `openPage('${it.id}')` });
+    }
+  }));
+
+  MEALS_30.forEach(m => {
+    const s = `#${m.id} ${m.cat} ${m.name} ${m.note} GI:${m.gi}`;
+    if (s.toLowerCase().includes(q)) {
+      results.push({ type: '100道餐點', title: `#${m.id} [${m.cat}] ${m.name}`, snippet: `碳水 ${m.carbs}g｜熱量 ${m.kcal} kcal｜GI ${m.gi}｜${m.note}`, action: `openPage('06-meals30')` });
+    }
+  });
+
+  FOOD_DB.forEach(f => {
+    const s = `${f.name} ${f.tier} ${f.alt} ${f.insNote}`;
+    if (s.toLowerCase().includes(q)) {
+      results.push({ type: '食物資料庫', title: `${f.name}（${f.tier}）`, snippet: `GI ${f.gi}｜碳水 ${f.carbs}g｜熱量 ${f.kcal}｜GL ${f.glBase}｜${f.alt}｜${f.insNote}`, action: `openPage('06-db')` });
+    }
+  });
+
+  GRAINS_15.forEach(g => {
+    const s = `${g.name} ${g.en} ${g.tier} ${g.tip}`;
+    if (s.toLowerCase().includes(q)) {
+      results.push({ type: '15種穀物', title: `${g.name}（${g.en}）`, snippet: `GI ${g.gi}｜碳水 ${g.carbs}g/100g｜纖維 ${g.fiber}g｜GL ${g.gl30}｜${g.tip}`, action: `openPage('06-gi-gl')` });
+    }
+  });
+
+  el.innerHTML = `
+    <div class="breadcrumb">全文搜尋結果</div>
+    <h1 class="page-title">🔍 搜尋：「${escapeHtml(kw)}」（共 ${results.length} 筆）</h1>
+    ${results.length === 0 ? `<div class="callout warn">找不到符合「${escapeHtml(kw)}」的內容，請嘗試其他關鍵字（例如：牛肉、腰果、奇異果、CGM、胰島素、糙米）。</div>` :
+      results.map(r => `<div class="sr-card" onclick="${r.action}"><span class="badge badge-teal">${r.type}</span> <strong style="margin-left:6px">${highlightKw(r.title, kw)}</strong><div style="font-size:13px;color:var(--muted);margin-top:4px">${highlightKw(r.snippet, kw)}</div></div>`).join('')}`;
+  document.getElementById('mainContent').scrollTop = 0;
+}
+
+function collapseSidebar() {
+  const sb = document.getElementById('sidebar');
+  const btn = document.getElementById('railToggleBtn');
+  if (sb && !sb.classList.contains('collapsed')) {
+    sb.classList.add('collapsed');
+    if (btn) btn.textContent = '展開目錄';
+  }
+}
+(function bindContentAutoCollapse() {
+  const mainEl = document.getElementById('mainContent');
+  if (!mainEl) return;
+  mainEl.addEventListener('pointerdown', () => {
+    collapseSidebar();
+  }, { passive: true });
+})();
 
 renderTree();
 openPage('dashboard');
