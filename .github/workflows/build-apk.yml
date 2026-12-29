@@ -1,0 +1,145 @@
+name: Build APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/build-apk.yml', 'index.html']
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Generate Android project
+        run: |
+          mkdir -p app/src/main/java/com/mirause/app app/src/main/assets app/src/main/res/mipmap-xxxhdpi
+          cp index.html app/src/main/assets/index.html
+          cp icon-512.png app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+          cat > settings.gradle <<'EOF'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+          rootProject.name = "LeiApp"
+          include ':app'
+          EOF
+          cat > build.gradle <<'EOF'
+          plugins { id 'com.android.application' version '8.5.2' apply false }
+          EOF
+          cat > app/build.gradle <<'EOF'
+          plugins { id 'com.android.application' }
+          android {
+              namespace 'com.mirause.app'
+              compileSdk 34
+              defaultConfig {
+                  applicationId "com.mirause.leiyihandbook"
+                  minSdk 24
+                  targetSdk 34
+                  versionCode 1
+                  versionName "1.0"
+              }
+          }
+          EOF
+          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.INTERNET" />
+              <application android:label="伊的手冊" android:icon="@mipmap/ic_launcher" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:usesCleartextTraffic="true">
+                  <activity android:name=".MainActivity" android:exported="true" android:configChanges="orientation|screenSize|keyboardHidden">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF
+          cat > app/src/main/java/com/mirause/app/MainActivity.java <<'EOF'
+          package com.mirause.app;
+          import android.app.Activity;
+          import android.content.Intent;
+          import android.net.Uri;
+          import android.os.Bundle;
+          import android.util.Base64;
+          import android.webkit.*;
+          import android.widget.Toast;
+          import java.io.*;
+          public class MainActivity extends Activity {
+              private WebView webView;private android.webkit.ValueCallback<Uri[]> fileCb;
+              private ValueCallback<Uri[]> fileCallback;
+              private String pendingSaveB64;
+              public class Bridge {
+                  @JavascriptInterface public void openFile() {
+                      runOnUiThread(new Runnable(){public void run(){
+                          Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                          i.addCategory(Intent.CATEGORY_OPENABLE); i.setType("*/*");
+                          startActivityForResult(i,2);
+                      }});
+                  }
+                  @JavascriptInterface public void saveFile(final String name, final String b64) { android.util.Log.d("LeiEditor","save "+name);
+                      pendingSaveB64=b64;
+                      runOnUiThread(new Runnable(){public void run(){
+                          Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                          i.addCategory(Intent.CATEGORY_OPENABLE); i.setType(name.endsWith(".json")?"application/json":name.endsWith(".png")?"image/png":name.endsWith(".wav")?"audio/wav":name.endsWith(".html")?"text/html":"text/plain");
+                          i.putExtra(Intent.EXTRA_TITLE,name);
+                          startActivityForResult(i,3);
+                      }});
+                  }
+              }
+              @Override protected void onActivityResult(int req,int res,Intent data){
+                  super.onActivityResult(req,res,data);
+                  try{
+                  if(req==2&&res==RESULT_OK&&data!=null){
+                      Uri uri=data.getData();
+                      InputStream in=getContentResolver().openInputStream(uri);
+                      ByteArrayOutputStream b=new ByteArrayOutputStream();byte[] buf=new byte[8192];int n;
+                      while((n=in.read(buf))>0)b.write(buf,0,n);
+                      String b64=Base64.encodeToString(b.toByteArray(),Base64.NO_WRAP);
+                      String name="開啟的檔案.txt";
+                      android.database.Cursor c=getContentResolver().query(uri,null,null,null,null);
+                      if(c!=null&&c.moveToFirst()){int idx=c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME);if(idx>=0)name=c.getString(idx);c.close();}
+                      webView.evaluateJavascript("window.onNativeFileB64(decodeURIComponent('"+java.net.URLEncoder.encode(name,"UTF-8")+"'),'"+b64+"')",null);
+                  } else if(req==4){
+                      if(fileCb!=null){fileCb.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(res,data));fileCb=null;}
+                  } else if(req==3&&res==RESULT_OK&&data!=null&&pendingSaveB64!=null){
+                      OutputStream o=getContentResolver().openOutputStream(data.getData());
+                      o.write(Base64.decode(pendingSaveB64,Base64.DEFAULT));o.close();pendingSaveB64=null;
+                      Toast.makeText(this,"已儲存",Toast.LENGTH_SHORT).show();
+                  }}catch(Exception e){Toast.makeText(this,"失敗："+e.getMessage(),Toast.LENGTH_LONG).show();}
+              }
+              @Override protected void onCreate(Bundle s){
+                  super.onCreate(s);
+                  webView=new WebView(this);
+                  WebSettings ws=webView.getSettings();
+                  ws.setJavaScriptEnabled(true);ws.setDomStorageEnabled(true);ws.setAllowFileAccess(true);
+                  webView.addJavascriptInterface(new Bridge(),"AndroidBridge");
+                  webView.setWebViewClient(new WebViewClient());
+                  webView.setWebChromeClient(new WebChromeClient(){
+                      public boolean onShowFileChooser(WebView v,android.webkit.ValueCallback<Uri[]> cb,FileChooserParams p){
+                          fileCb=cb;Intent i=p.createIntent();startActivityForResult(i,4);return true;}
+                  });
+                  setContentView(webView);
+                  webView.loadUrl("file:///android_asset/index.html");
+              }
+              @Override public void onBackPressed(){if(webView.canGoBack())webView.goBack();else super.onBackPressed();}
+          }
+          EOF
+      - name: Build debug APK
+        run: gradle assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: com.mirause.leiyihandbook-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+      - name: Publish APK to Release
+        run: cp app/build/outputs/apk/debug/app-debug.apk yi-de-shou-ce.apk
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-latest
+          name: APK
+          files: yi-de-shou-ce.apk
