@@ -1473,7 +1473,119 @@ const PAGES = {
     </table></div>`,
   '04-diff': () => `<div class="breadcrumb">04 血糖監控 / CGM不等於血糖機</div><h1 class="page-title">非常重要：CGM 不等於指尖血糖機</h1><div class="callout danger">症狀與 CGM 不符、血糖快速變化、懷疑低血糖或感測器異常時，請務必使用指尖血糖機確認。</div>`,
 
-  '05-long-short': () => `<div class="breadcrumb">05 胰島素治療 / 長效與短效</div><h1 class="page-title">長效與短效胰島素分工</h1><div class="grid-2"><div class="stat-card"><h3>長效胰島素</h3><p>維持基礎需求、控制兩餐間與夜間空腹血糖。</p></div><div class="stat-card"><h3>短效胰島素</h3><p>控制餐後血糖、配合碳水與醫囑校正計畫。</p></div></div><div class="callout danger">不可自行追加短效胰島素，也不可因不想吃飯而自行停用所有胰島素。</div>`,
+  '05-long-short': () => `
+    <div class="breadcrumb">05 胰島素治療 / 長效與短效胰島素注射方式（圖解說明）</div>
+    <h1 class="page-title">長效與短效胰島素：差異比較與注射方式圖解</h1>
+    <div class="callout danger"><strong>安全鐵則：</strong>① <strong>長效</strong>與<strong>短效</strong>胰島素<strong>絕對不可混在同一支空針</strong>（除非醫囑明確指示），也<strong>不可打錯筆</strong>。② 不可自行追加短效胰島素，也不可因不想吃飯而自行停用所有長效胰島素。</div>
+
+    <h2>一、長效（基礎） vs. 短效（餐時）胰島素比較</h2>
+    <div class="table-wrap"><table>
+      <tr><th>比較項目</th><th>長效胰島素（基礎）</th><th>短效／速效胰島素（餐時）</th></tr>
+      <tr><td><strong>主要任務</strong></td><td>維持 24 小時基礎需求，穩定兩餐間與夜間空腹血糖</td><td>壓制餐後血糖上升，或依醫囑校正偏高血糖</td></tr>
+      <tr><td><strong>注射時機</strong></td><td><strong>每天固定同一時間</strong>（與吃飯無關，常在睡前或早上）</td><td><strong>餐前約 5–15 分鐘</strong>（速效）或 30 分鐘（短效），依處方而定</td></tr>
+      <tr><td><strong>建議注射部位</strong></td><td><strong>大腿外側、臀部外上方</strong>（吸收較慢且穩定）</td><td><strong>腹部</strong>（避開肚臍 5cm，吸收最快最穩定）</td></tr>
+      <tr><td><strong>部位輪替提醒</strong></td><td colspan="2">長效與短效建議分開不同區域輪替，每次落針距離上次至少 <strong>1–2 公分</strong>，避免脂肪增生硬塊。</td></tr>
+    </table></div>
+
+    <h2>二、胰島素筆型注射器：標準 6 步驟圖解</h2>
+    <div class="guide-grid">
+      <div class="guide-card">
+        <span class="guide-step-num">步驟 1</span>
+        <div class="guide-svg-box">
+          <svg viewBox="0 0 160 110" xmlns="http://www.w3.org/2000/svg">
+            <rect x="18" y="34" width="124" height="22" rx="6" fill="#0f766e"/>
+            <rect x="44" y="36" width="46" height="18" rx="2" fill="#ccfbf1"/>
+            <text x="67" y="49" text-anchor="middle" font-size="9" font-weight="bold" fill="#0f766e">核對標籤</text>
+            <rect x="18" y="64" width="124" height="22" rx="6" fill="#ea580c"/>
+            <rect x="44" y="66" width="46" height="18" rx="2" fill="#ffedd5"/>
+            <text x="67" y="79" text-anchor="middle" font-size="9" font-weight="bold" fill="#9a3412">長/短效</text>
+            <text x="80" y="103" text-anchor="middle" font-size="9.5" fill="#475569">洗手＋核對藥名、顏色與效期</text>
+          </svg>
+        </div>
+        <h3>洗手與核對藥品</h3>
+        <p>用肥皂洗手並擦乾。注射前<strong>務必確認筆身標籤</strong>是「長效」還是「短效」、外觀澄清無沉澱、且在有效期限內。</p>
+      </div>
+
+      <div class="guide-card">
+        <span class="guide-step-num">步驟 2</span>
+        <div class="guide-svg-box">
+          <svg viewBox="0 0 160 110" xmlns="http://www.w3.org/2000/svg">
+            <rect x="26" y="44" width="76" height="20" rx="4" fill="#0f766e"/>
+            <rect x="102" y="46" width="22" height="16" rx="2" fill="#e2e8f0" stroke="#475569" stroke-width="1.5"/>
+            <line x1="124" y1="54" x2="144" y2="54" stroke="#334155" stroke-width="2"/>
+            <circle cx="144" cy="40" r="4" fill="#38bdf8"/>
+            <path d="M134 40 L144 52" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="2 2"/>
+            <text x="80" y="26" text-anchor="middle" font-size="10" font-weight="bold" fill="#0284c7">排氣 1–2 單位</text>
+            <text x="80" y="96" text-anchor="middle" font-size="9.5" fill="#475569">裝新針頭、朝上輕推見水珠</text>
+          </svg>
+        </div>
+        <h3>裝新針頭與排氣</h3>
+        <p>每次更換<strong>全新拋棄式筆針</strong>（垂直旋緊）。撥 <strong>1–2 單位</strong>，筆尖朝上輕彈氣泡並按下按鈕，直到針尖冒出小水珠，確保針頭暢通。</p>
+      </div>
+
+      <div class="guide-card">
+        <span class="guide-step-num">步驟 3</span>
+        <div class="guide-svg-box">
+          <svg viewBox="0 0 160 110" xmlns="http://www.w3.org/2000/svg">
+            <rect x="34" y="34" width="92" height="40" rx="8" fill="#f1f5f9" stroke="#0f766e" stroke-width="2.5"/>
+            <rect x="54" y="42" width="52" height="24" rx="4" fill="#ffffff" stroke="#0f766e" stroke-width="1.5"/>
+            <text x="80" y="59" text-anchor="middle" font-size="14" font-weight="bold" fill="#0f766e">劑量</text>
+            <text x="140" y="44" text-anchor="middle" font-size="11" fill="#0f766e">▲</text>
+            <text x="140" y="70" text-anchor="middle" font-size="11" fill="#0f766e">▼</text>
+            <text x="80" y="98" text-anchor="middle" font-size="9.5" fill="#475569">旋轉尾端刻度至醫囑單位</text>
+          </svg>
+        </div>
+        <h3>旋轉設定正確劑量</h3>
+        <p>確認視窗歸零後，旋轉筆尾劑量環至醫師處方的單位數。若轉過頭，大多數筆型注射器可直接<strong>反向轉回</strong>調整。</p>
+      </div>
+
+      <div class="guide-card">
+        <span class="guide-step-num">步驟 4</span>
+        <div class="guide-svg-box">
+          <svg viewBox="0 0 160 110" xmlns="http://www.w3.org/2000/svg">
+            <rect x="20" y="66" width="120" height="26" rx="10" fill="#fed7aa" stroke="#ea580c" stroke-width="1.8"/>
+            <circle cx="80" cy="78" r="14" fill="none" stroke="#dc2626" stroke-width="1.8" stroke-dasharray="3 2"/>
+            <line x1="80" y1="20" x2="80" y2="66" stroke="#0f766e" stroke-width="6" stroke-linecap="round"/>
+            <line x1="80" y1="64" x2="80" y2="75" stroke="#334155" stroke-width="2"/>
+            <text x="108" y="48" font-size="10" font-weight="bold" fill="#0f766e">90° 垂直</text>
+            <text x="80" y="105" text-anchor="middle" font-size="9.5" fill="#475569">酒精消毒待乾、垂直入針</text>
+          </svg>
+        </div>
+        <h3>消毒與 90° 垂直入針</h3>
+        <p>用酒精棉片消毒部位並<strong>完全晾乾</strong>。使用 4mm 短針頭通常直接 <strong>90° 垂直</strong>刺入皮下（若體型非常瘦，可輕捏起皮膚後垂直入針）。</p>
+      </div>
+
+      <div class="guide-card">
+        <span class="guide-step-num">步驟 5</span>
+        <div class="guide-svg-box">
+          <svg viewBox="0 0 160 110" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="80" cy="50" r="30" fill="#ccfbf1" stroke="#0f766e" stroke-width="3"/>
+            <text x="80" y="57" text-anchor="middle" font-size="18" font-weight="bold" fill="#0f766e">10秒</text>
+            <text x="80" y="98" text-anchor="middle" font-size="9.5" fill="#475569">推到底後默數 10 秒再拔針</text>
+          </svg>
+        </div>
+        <h3>推到底並停留 10 秒</h3>
+        <p>拇指穩穩將注射鈕<strong>壓到底至視窗顯示「0」</strong>，保持針頭在皮下<strong>默數 10 秒</strong>再垂直拔出，確保藥液完全吸收、不漏藥。</p>
+      </div>
+
+      <div class="guide-card">
+        <span class="guide-step-num">步驟 6</span>
+        <div class="guide-svg-box">
+          <svg viewBox="0 0 160 110" xmlns="http://www.w3.org/2000/svg">
+            <rect x="46" y="34" width="68" height="58" rx="6" fill="#fef3c7" stroke="#d97706" stroke-width="2.2"/>
+            <rect x="42" y="26" width="76" height="12" rx="4" fill="#d97706"/>
+            <path d="M80 48 L80 76 M68 62 L92 62" stroke="#b45309" stroke-width="4" stroke-linecap="round"/>
+            <text x="80" y="104" text-anchor="middle" font-size="9.5" fill="#475569">卸針頭入收集盒，勿揉傷口</text>
+          </svg>
+        </div>
+        <h3>輕壓止血與安全卸針</h3>
+        <p>以乾棉球<strong>輕壓 5–10 秒（勿揉）</strong>。將用過的筆針旋下丟入<strong>硬質尖銳物收集盒</strong>，蓋回筆蓋並記錄注射時間與劑量。</p>
+      </div>
+    </div>
+
+    <div class="callout"><strong>保存提醒：</strong>未開封胰島素筆需<strong>冷藏於 2–8°C</strong>（不可冷凍）；已開封使用中的筆放在陰涼室溫（通常 ≤ 25–30°C）即可，並註記開封日期，多數品牌建議於 <strong>28 天內</strong>用完（依藥品說明書為準）。</div>
+    <button class="btn-primary" onclick="openPage('05-sites')">前往注射部位互動圖與輪替 →</button>`,
+
   '05-sites': () => `
     <div class="breadcrumb">05 胰島素治療 / 注射部位互動圖</div>
     <h1 class="page-title">胰島素注射部位互動圖</h1>
