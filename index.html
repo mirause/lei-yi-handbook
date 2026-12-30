@@ -298,21 +298,75 @@
     }
   }
 
-  /* 側欄：只用 transform 滑動，內容區只重排一次 */
-  aside.sidebar, aside.sidebar.collapsed {
-    position: absolute; left: 30px; top: 0; bottom: 0; width: 295px; max-width: calc(100vw - 46px);
-    height: auto; overflow: hidden; border-right: 1px solid var(--border);
-    transition: transform .16s ease-out, visibility 0s;
+  /* 圖解步驟卡片樣式 */
+  .guide-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin: 14px 0 18px; }
+  .guide-card {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    box-shadow: var(--card-shadow);
   }
-  aside.sidebar.collapsed { transform: translateX(calc(-100% - 50px)); visibility: hidden; box-shadow: none; transition: transform .16s ease-out, visibility 0s .16s; }
-  .side-rail { backdrop-filter: none; }
-  .rail-toggle { flex: 1; width: 100%; font-size: 12px; }
-  button, .tree-item, .tree-folder { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
-  .side-rail button { touch-action: none; }
-  @media (min-width: 769px) {
-    aside.sidebar:not(.collapsed) ~ main.content { margin-left: 325px; padding-left: 18px; }
+  .guide-step-num {
+    display: inline-block;
+    background: var(--accent);
+    color: #fff;
+    font-size: 11.5px;
+    font-weight: 700;
+    padding: 2px 10px;
+    border-radius: 99px;
+    margin-bottom: 8px;
   }
-  @media (prefers-reduced-motion: reduce) { aside.sidebar, aside.sidebar.collapsed { transition: none; } }
+  .guide-svg-box {
+    width: 100%;
+    max-width: 190px;
+    height: 120px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 10px;
+    padding: 6px;
+  }
+  .guide-svg-box svg { width: 100%; height: 100%; }
+  .guide-card h3 { font-size: 14.5px; margin: 2px 0 6px; color: var(--accent); }
+  .guide-card p { font-size: 12.8px; margin: 0; color: var(--text); line-height: 1.5; text-align: left; }
+  .arrow-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 10px 0 16px; }
+  .arrow-card {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+    padding: 10px; text-align: center; font-size: 12.5px;
+  }
+  .arrow-sym { font-size: 26px; font-weight: 800; line-height: 1.1; margin-bottom: 4px; }
+
+
+  /* 衛教師指導單元與手掌份量圖解樣式 */
+  .hand-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)); gap: 12px; margin: 12px 0 18px; }
+  .hand-card {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 10px;
+    padding: 12px; text-align: center; box-shadow: var(--card-shadow);
+  }
+  .hand-svg { width: 120px; height: 84px; margin: 0 auto 8px; display: block; }
+  .hand-card h3 { font-size: 14px; color: var(--accent); margin: 2px 0 4px; }
+  .hand-card p { font-size: 12.5px; margin: 0; text-align: left; }
+  .mod-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; margin: 12px 0 16px; }
+  .mod-card {
+    background: var(--bg); border: 1px solid var(--border); border-left: 4px solid var(--accent);
+    border-radius: 8px; padding: 11px 12px;
+  }
+  .mod-num { font-size: 11.5px; font-weight: 700; color: var(--accent); }
+  .mod-title { font-size: 14.5px; font-weight: 700; margin: 2px 0 4px; }
+  .mod-desc { font-size: 12.5px; color: var(--muted); }
+  .teachback-item {
+    display: flex; align-items: center; gap: 8px; padding: 7px 10px;
+    border: 1px solid var(--border); border-radius: 8px; background: var(--bg); margin-bottom: 6px; font-size: 13px;
+  }
+
 </style>
 </head>
 <body>
@@ -401,24 +455,18 @@ const defaultState = {
   exerciseLogs: [
     { date: '2026-12-29', activity: '快走散步', duration: 30, intensity: '中度', preBG: 165, postBG: 132, note: '感覺良好' }
   ],
-  noteToday: '住院前先維持三餐穩定、避免含糖飲料，並記錄亞培 CGM 曲線與胰島素施打時間。'
+  noteToday: '住院前先維持三餐穩定、避免含糖飲料，並記錄亞培 CGM 曲線與胰島素施打時間。',
+  teachBackChecks: {}
 };
 
 let state = loadState();
-function todayStr() {
-  const d = new Date();
-  return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0,10);
-}
 function loadState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     return raw ? { ...defaultState, ...JSON.parse(raw) } : structuredClone(defaultState);
   } catch { return structuredClone(defaultState); }
 }
-function saveState() {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
-  catch { if (!saveState.warned) { saveState.warned = true; alert('無法儲存到瀏覽器，請用「匯出」備份資料'); } }
-}
+function saveState() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
 
 const themes = [
   'light', 'ocean', 'warm', 'forest', 'lavender', 'rose', 'slate', 'mint',
@@ -443,11 +491,11 @@ applyTheme();
 
 function exportData() {
   const txt = JSON.stringify(state, null, 2);
-  if (window.AndroidBridge && AndroidBridge.saveFile) { AndroidBridge.saveFile(`青少年糖尿病照護_${todayStr()}.json`, btoa(unescape(encodeURIComponent(txt)))); return; }
+  if (window.AndroidBridge && AndroidBridge.saveFile) { AndroidBridge.saveFile(`青少年糖尿病照護_${new Date().toISOString().slice(0,10)}.json`, btoa(unescape(encodeURIComponent(txt)))); return; }
   const blob = new Blob([txt], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `青少年糖尿病照護_${todayStr()}.json`;
+  a.download = `青少年糖尿病照護_${new Date().toISOString().slice(0,10)}.json`;
   a.click();
 }
 function importData(e) {
@@ -480,8 +528,8 @@ function scrollContent(delta) {
   rail.addEventListener('touchmove', (e) => {
     if (!e.touches.length) return;
     const y = e.touches[0].clientY;
-    const dy = moved || Math.abs(y - startY) > 14 ? lastY - y : 0;
-    if (Math.abs(y - startY) > 14) moved = true;
+    const dy = lastY - y;
+    if (Math.abs(y - startY) > 6) moved = true;
     document.getElementById('mainContent').scrollTop += dy * 1.4;
     lastY = y;
   }, { passive: true });
@@ -669,6 +717,12 @@ const FOOD_DB_FIELDS = [
 ];
 
 const TREE_DATA = [
+  { folder: '★ 衛教師指導單元', open: true, items: [
+    { id: 'educator-overview', label: '衛教師總覽、六大領域與八大模組' },
+    { id: 'educator-portions', label: '飲食份量拳頭法與醣類計算' },
+    { id: 'educator-crisis', label: '低血糖／高血糖與住院五階段流程' },
+    { id: 'educator-teachback', label: '青少年重點、Teach-back 與9大課程' }
+  ]},
   { folder: '★ 常用入口', open: true, items: [
     { id: 'dashboard', label: '今日照護儀表板' },
     { id: '06-core', label: '糖尿病飲食核心與四級分類' },
@@ -741,7 +795,7 @@ function renderTree(q = '') {
     if (!list.length) return '';
     return `
       <div class="tree-group ${kw || g.open ? 'open' : ''}" id="tg-${gi}">
-        <div class="tree-folder" onclick="TREE_DATA[${gi}].open = document.getElementById('tg-${gi}').classList.toggle('open')">📁 ${g.folder}</div>
+        <div class="tree-folder" onclick="document.getElementById('tg-${gi}').classList.toggle('open')">📁 ${g.folder}</div>
         <div class="tree-children">
           ${list.map(it => `<div class="tree-item ${currentPageId===it.id?'active':''}" onclick="openPage('${it.id}'); if(window.innerWidth<=768) toggleSidebar();">📄 ${it.label}</div>`).join('')}
         </div>
@@ -794,6 +848,171 @@ function drawGlucoseChart() {
 }
 
 const PAGES = {
+  'educator-overview': () => `
+    <div class="breadcrumb">衛教師指導單元 / 總覽、六大領域與八大模組</div>
+    <h1 class="page-title">糖尿病衛教師指導單元（13歲青少年照護）</h1>
+    <div class="callout"><strong>核心定位：</strong>糖尿病衛教師（Diabetes Educator）不是單純教打針或限食，而是協助病人及家屬建立完整的<strong>自我管理能力</strong>，降低急慢性併發症並改善生活品質。對初次確診的 13 歲青少年，更需兼顧心理衝擊、家庭照護、學校生活與生長發育。</div>
+
+    <h2>一、六大衛教領域</h2>
+    <div class="grid-2">
+      <div class="stat-card"><h3>1. 糖尿病基本認識</h3><ul><li>第一型、第二型及其他特殊類型糖尿病</li><li>胰島素生理功能與血糖調節</li><li>HbA1c、空腹血糖及餐後血糖意義</li><li>高血糖與低血糖症狀及危險性</li></ul></div>
+      <div class="stat-card"><h3>2. 血糖監測指導</h3><ul><li>指尖血糖機操作與 CGM 使用</li><li>血糖監測時間與頻率</li><li>TIR、TAR、TBR 及血糖趨勢判讀</li><li>血糖紀錄與異常處理</li></ul></div>
+      <div class="stat-card"><h3>3. 胰島素治療指導</h3><ul><li>長效及短效胰島素差異與注射技術</li><li>注射部位輪替、保存及攜帶</li><li>注射時間與進食配合</li><li>劑量調整及漏打處理原則</li></ul></div>
+      <div class="stat-card"><h3>4. 飲食衛教</h3><ul><li>醣類計算（Carbohydrate Counting）與 GI/GL</li><li>三餐及點心安排、份量與營養標示</li><li>外食、便利商店及學校飲食</li><li>運動前後飲食調整</li></ul></div>
+      <div class="stat-card"><h3>5. 日常生活管理</h3><ul><li>運動種類、時間及強度</li><li>睡眠與作息、生病期間血糖管理</li><li>足部及皮膚照護</li><li>旅行、外出及學校生活注意事項</li></ul></div>
+      <div class="stat-card"><h3>6. 心理與家庭支持</h3><ul><li>初次確診心理調適與家長照護能力</li><li>避免過度限制飲食、培養青少年自主性</li><li>校園生活、同儕互動與長期動機</li></ul></div>
+    </div>
+
+    <h2>二、衛教師必須教會病人的八大核心模組</h2>
+    <div class="table-wrap"><table>
+      <tr><th>模組</th><th>病人必須具備的能力</th></tr>
+      <tr><td><strong>疾病認識</strong></td><td>知道自己是哪一類糖尿病</td></tr>
+      <tr><td><strong>血糖監測</strong></td><td>會測量、紀錄及理解血糖</td></tr>
+      <tr><td><strong>胰島素</strong></td><td>會注射、保存及正確使用</td></tr>
+      <tr><td><strong>飲食管理</strong></td><td>會計算醣類及安排餐食</td></tr>
+      <tr><td><strong>低血糖</strong></td><td>能辨認並立即處理</td></tr>
+      <tr><td><strong>高血糖</strong></td><td>能辨認、處理及知道何時就醫</td></tr>
+      <tr><td><strong>運動管理</strong></td><td>知道運動對血糖的影響</td></tr>
+      <tr><td><strong>緊急處置</strong></td><td>生病、嘔吐、酮體升高時知道如何處理</td></tr>
+    </table></div>
+    <button class="btn-primary" onclick="openPage('educator-portions')">前往拳頭份量法與醣類計算 →</button>`,
+
+  'educator-portions': () => `
+    <div class="breadcrumb">衛教師指導單元 / 飲食份量拳頭法與醣類計算</div>
+    <h1 class="page-title">飲食控制方式：拳頭／手掌份量法與醣類計算</h1>
+    <div class="callout warn"><strong>衛教重點：</strong>對 13 歲青少年，份量估算是為了<strong>穩定醣類與配合胰島素</strong>，不是挨餓或禁止吃飯。手掌大小會隨年齡與體型成長，需定期與營養師／衛教師校準。</div>
+
+    <h2>一、直覺式手掌／拳頭份量估算圖解</h2>
+    <div class="hand-grid">
+      <div class="hand-card">
+        <svg class="hand-svg" viewBox="0 0 120 84" xmlns="http://www.w3.org/2000/svg">
+          <rect x="28" y="22" width="64" height="44" rx="18" fill="#fde68a" stroke="#b45309" stroke-width="2.5"/>
+          <line x1="44" y1="24" x2="44" y2="54" stroke="#b45309" stroke-width="1.8"/>
+          <line x1="60" y1="24" x2="60" y2="54" stroke="#b45309" stroke-width="1.8"/>
+          <line x1="76" y1="24" x2="76" y2="54" stroke="#b45309" stroke-width="1.8"/>
+          <text x="60" y="79" text-anchor="middle" font-size="10" fill="#475569">1 拳頭 ≈ 澱粉／水果</text>
+        </svg>
+        <h3>拳頭大小（Fist）</h3>
+        <p>估算<strong>全穀雜糧／澱粉</strong>（約半碗至 0.8 碗熟飯）或<strong>完整水果</strong> 1 份，需計入當餐碳水化合物。</p>
+      </div>
+      <div class="hand-card">
+        <svg class="hand-svg" viewBox="0 0 120 84" xmlns="http://www.w3.org/2000/svg">
+          <path d="M34 58 L34 32 Q34 20 46 20 L74 20 Q86 20 86 32 L86 58 Z" fill="#fed7aa" stroke="#ea580c" stroke-width="2.5"/>
+          <text x="60" y="44" text-anchor="middle" font-size="11" font-weight="bold" fill="#9a3412">掌心</text>
+          <text x="60" y="79" text-anchor="middle" font-size="10" fill="#475569">1 掌心 ≈ 豆魚蛋肉</text>
+        </svg>
+        <h3>掌心大小（Palm）</h3>
+        <p>估算<strong>蛋白質</strong>（魚、雞、瘦肉、豆腐），厚度約同手掌，提供生長發育與飽足感，碳水極低。</p>
+      </div>
+      <div class="hand-card">
+        <svg class="hand-svg" viewBox="0 0 120 84" xmlns="http://www.w3.org/2000/svg">
+          <path d="M22 58 Q60 12 98 58 Z" fill="#dcfce7" stroke="#15803d" stroke-width="2.5"/>
+          <text x="60" y="52" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#166534">雙手捧起</text>
+          <text x="60" y="79" text-anchor="middle" font-size="10" fill="#475569">雙手捧 ≈ 非澱粉蔬菜</text>
+        </svg>
+        <h3>雙手捧起（Cupped Hands）</h3>
+        <p>估算<strong>非澱粉蔬菜</strong>（青菜、花椰菜、菇類），每餐至少佔 1/2 餐盤，延緩餐後血糖上升。</p>
+      </div>
+      <div class="hand-card">
+        <svg class="hand-svg" viewBox="0 0 120 84" xmlns="http://www.w3.org/2000/svg">
+          <path d="M36 58 L36 36 Q36 22 52 22 L62 22 L62 58 Z" fill="#e0f2fe" stroke="#0369a1" stroke-width="2.5"/>
+          <text x="60" y="79" text-anchor="middle" font-size="10" fill="#475569">1 指尖／指節 ≈ 油脂</text>
+        </svg>
+        <h3>指尖／指節（Thumb Tip）</h3>
+        <p>估算<strong>烹調用油或堅果</strong>（約 1 茶匙油脂），避免過量飽和脂肪與多餘熱量。</p>
+      </div>
+    </div>
+
+    <h2>二、醣類計算與營養標示實務</h2>
+    <ul>
+      <li><strong>基本換算：</strong>常見 1 份醣類約等於 <strong>15 g 碳水化合物</strong>（實際以食品營養標示「碳水化合物」總量為準）。</li>
+      <li><strong>營養標示判讀：</strong>先看「每一份量」與「本包裝含幾份」，再乘以實際吃下的份數；含糖飲料與精製點心容易隱藏高碳水。</li>
+      <li><strong>外食與運動調整：</strong>便利商店可搭御飯糰＋茶葉蛋＋無糖豆漿；運動前若血糖偏低或強度較高，依醫囑評估補充點心。</li>
+    </ul>`,
+
+  'educator-crisis': () => `
+    <div class="breadcrumb">衛教師指導單元 / 低血糖、高血糖與住院五階段流程</div>
+    <h1 class="page-title">低血糖／高血糖處理與住院五階段照護流程</h1>
+    <div class="grid-2">
+      <div class="callout danger">
+        <h3>1. 低血糖（&lt; 70 mg/dL）</h3>
+        <p><strong>症狀：</strong>手抖、冒冷汗、心悸、飢餓、頭暈、注意力不集中；嚴重時意識不清、抽搐。</p>
+        <ol>
+          <li>意識清楚且能吞嚥：立即補充約 <strong>15 g</strong> 快速吸收醣類。</li>
+          <li><strong>15 分鐘後</strong>重新測量血糖。</li>
+          <li>若仍 &lt; 70 mg/dL，再補充 15 g。</li>
+          <li>意識不清或無法吞嚥：<strong>禁止餵食</strong>，依計畫使用 Glucagon 並立即送醫。</li>
+        </ol>
+      </div>
+      <div class="callout warn">
+        <h3>2. 高血糖與酮體警訊</h3>
+        <ul>
+          <li>辨識高血糖症狀，依醫囑補打胰島素。</li>
+          <li>血糖持續偏高時檢查<strong>血液或尿液酮體</strong>。</li>
+          <li>生病期間<strong>不能自行停用基礎胰島素</strong>。</li>
+          <li>出現嘔吐、腹痛、呼吸急促、意識改變或酮體升高，立即就醫。</li>
+        </ul>
+      </div>
+    </div>
+
+    <h2>三、糖尿病衛教師住院照護五階段流程</h2>
+    <div class="timeline">
+      <div class="timeline-step"><h3>第一階段：初診與評估</h3><p>病史、家族史、生活習慣、疾病認知、心理狀態、家庭支持與疾病類型方向。</p></div>
+      <div class="timeline-step"><h3>第二階段：建立治療知識</h3><p>胰島素功能、長／短效差異、血糖監測、低血糖與高血糖認識。</p></div>
+      <div class="timeline-step"><h3>第三階段：實際操作訓練</h3><p>血糖機操作、CGM 安裝與判讀、胰島素注射、飲食份量與醣類計算。</p></div>
+      <div class="timeline-step"><h3>第四階段：情境模擬</h3><p>忘記吃飯、運動後下降、半夜低血糖、發燒嘔吐、血糖持續升高。</p></div>
+      <div class="timeline-step"><h3>第五階段：出院準備</h3><p>確認病人及家長能獨立操作、藥物與胰島素計畫、紀錄方式、緊急聯絡與門診回診。</p></div>
+    </div>`,
+
+  'educator-teachback': () => {
+    const items = [
+      ['血糖測量', '能獨立完成指尖血糖機操作'],
+      ['CGM', '能看懂血糖趨勢及警示'],
+      ['胰島素注射', '能正確完成注射與輪替'],
+      ['飲食', '能估算一餐醣類與份量'],
+      ['低血糖', '能正確處理 15-15 原則'],
+      ['高血糖', '知道何時檢查酮體'],
+      ['生病照護', '知道 Sick Day Rules'],
+      ['緊急狀況', '知道何時需要急診']
+    ];
+    return `
+      <div class="breadcrumb">衛教師指導單元 / 青少年重點、Teach-back 與9大課程</div>
+      <h1 class="page-title">青少年衛教重點、Teach-back 檢核與 9 大課程架構</h1>
+      <div class="callout"><strong>核心原則：</strong>避免「不能吃這個、不能吃那個」的標籤感，改教食物選擇、醣類計算與胰島素配合。</div>
+
+      <h2>一、青少年衛教特殊重點</h2>
+      <div class="table-wrap"><table>
+        <tr><th>項目</th><th>青少年衛教重點</th></tr>
+        <tr><td><strong>飲食</strong></td><td>不宜過度限制熱量，兼顧生長發育</td></tr>
+        <tr><td><strong>運動</strong></td><td>避免運動中及運動後低血糖</td></tr>
+        <tr><td><strong>學校</strong></td><td>老師知道低血糖處理方式</td></tr>
+        <tr><td><strong>心理</strong></td><td>避免疾病標籤及自卑感</td></tr>
+        <tr><td><strong>家庭</strong></td><td>父母協助但逐步培養自主性</td></tr>
+        <tr><td><strong>同儕</strong></td><td>學習如何向朋友解釋疾病</td></tr>
+        <tr><td><strong>外出</strong></td><td>隨身攜帶血糖補充品及醫療用品</td></tr>
+        <tr><td><strong>青春期</strong></td><td>注意荷爾蒙變化對血糖的影響</td></tr>
+      </table></div>
+
+      <h2>二、Teach-back（回覆示教法）合格檢核表（自動存於本機）</h2>
+      ${items.map(([k, desc]) => {
+        const checked = state.teachBackChecks && state.teachBackChecks[k] ? 'checked' : '';
+        return `<label class="teachback-item"><input type="checkbox" ${checked} onchange="state.teachBackChecks['${k}']=this.checked;saveState()"><strong>${k}</strong>：${desc}</label>`;
+      }).join('')}
+
+      <h2>三、糖尿病衛教管理系統（9 大課程架構）</h2>
+      <div class="mod-grid">
+        <div class="mod-card"><div class="mod-num">01</div><div class="mod-title">糖尿病基本認識</div><div class="mod-desc">疾病分類、生理機轉、診斷標準</div></div>
+        <div class="mod-card"><div class="mod-num">02</div><div class="mod-title">血糖監測</div><div class="mod-desc">血糖機、CGM、TIR、血糖紀錄</div></div>
+        <div class="mod-card"><div class="mod-num">03</div><div class="mod-title">藥物與胰島素</div><div class="mod-desc">藥理、劑量、注射技術、注意事項</div></div>
+        <div class="mod-card"><div class="mod-num">04</div><div class="mod-title">飲食營養教育</div><div class="mod-desc">醣類計算、GI/GL、食物資料庫</div></div>
+        <div class="mod-card"><div class="mod-num">05</div><div class="mod-title">運動與生活管理</div><div class="mod-desc">運動處方、睡眠、外出與旅行</div></div>
+        <div class="mod-card"><div class="mod-num">06</div><div class="mod-title">低血糖與高血糖</div><div class="mod-desc">症狀、處理、酮體及緊急應變</div></div>
+        <div class="mod-card"><div class="mod-num">07</div><div class="mod-title">特殊情境照護</div><div class="mod-desc">生病、手術、學校、青春期</div></div>
+        <div class="mod-card"><div class="mod-num">08</div><div class="mod-title">心理與家庭支持</div><div class="mod-desc">心理調適、家庭合作、自主管理</div></div>
+        <div class="mod-card"><div class="mod-num">09</div><div class="mod-title">住院衛教流程</div><div class="mod-desc">初診、評估、教學、出院準備</div></div>
+      </div>`;
+  },
+
   dashboard: () => {
     const st = getTIRStats();
     const lv = st.latest ? st.latest.value : '-';
@@ -820,7 +1039,7 @@ const PAGES = {
       </div>
       <p style="font-size:12.5px;color:var(--muted)">* 以上數值與目標區間僅供衛教介面展示，實際個人治療目標應由兒童內分泌醫療團隊設定。</p>
       <h2>今日備註（自動存於本機）</h2>
-      <textarea style="width:100%;min-height:70px;padding:10px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text)" oninput="state.noteToday=this.value;saveState()">${escapeHtml(state.noteToday)}</textarea>
+      <textarea style="width:100%;min-height:70px;padding:10px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text)" oninput="state.noteToday=this.value;saveState()">${state.noteToday}</textarea>
       <div style="margin-top:14px;font-size:12.5px;color:var(--muted)">
         醫學參考：<a href="https://diabetesjournals.org/care/article/49/Supplement_1/S297/163923/14-Children-and-Adolescents-Standards-of-Care-in" target="_blank">ADA Standards of Care 2026</a> ｜ <a href="https://www.ispad.org/" target="_blank">ISPAD Guidelines</a> ｜ <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC11835602/" target="_blank">ADA School Care</a>
       </div>`;
@@ -1044,31 +1263,198 @@ const PAGES = {
 
   '04-meter': () => `
     <div class="breadcrumb">04 血糖監控 / 指尖血糖機使用方式</div>
-    <h1 class="page-title">指尖血糖機標準使用方式</h1>
-    <div class="callout warn"><strong>核心原則：</strong>亞培 CGM 測組織間液，指尖血糖機測微血管全血。遇到症狀與 CGM 不符、快速升降、懷疑低血糖或感測器異常時，務必用血糖機核對。</div>
-    <div class="timeline">
-      <div class="timeline-step"><h3>1. 準備與洗手</h3><p>用肥皂與溫水洗手並擦乾（避免酒精殘留或手上沾有糖分影響數值）。</p></div>
-      <div class="timeline-step"><h3>2. 裝入採血針與試紙</h3><p>確認試紙效期與機型匹配，插入血糖機至開機提示。</p></div>
-      <div class="timeline-step"><h3>3. 採血部位輪替</h3><p>選<strong>手指側緣</strong>，左右手輪流，可輕甩手或按摩促進血流。</p></div>
-      <div class="timeline-step"><h3>4. 吸血與判讀</h3><p>輕觸試紙吸取區（勿用力擠壓指尖），等待數值顯示並記錄。</p></div>
-      <div class="timeline-step"><h3>5. 安全退針與丟棄</h3><p>退下採血針放入尖銳物收集盒。</p></div>
-    </div>`,
-  '04-cgm': () => {
+    <h1 class="page-title">指尖血糖機標準使用方式（圖解說明）</h1>
+    <div class="callout warn"><strong>核心原則：</strong>亞培 CGM 測的是「組織間液」，指尖血糖機測的是「微血管全血」。當<strong>症狀與 CGM 不符、血糖快速升降、懷疑低血糖或感測器異常</strong>時，務必使用指尖血糖機核對。</div>
+
+    <div class="guide-grid">
+      <div class="guide-card">
+        <span class="guide-step-num">步驟 1</span>
+        <div class="guide-svg-box">
+          <svg viewBox="0 0 160 110" xmlns="http://www.w3.org/2000/svg">
+            <rect x="20" y="65" width="120" height="30" rx="8" fill="#e0f2fe" stroke="#0284c7" stroke-width="2"/>
+            <path d="M55 20 Q55 5 75 5 Q95 5 95 25 L95 32" fill="none" stroke="#64748b" stroke-width="6" stroke-linecap="round"/>
+            <path d="M95 32 L95 58" stroke="#38bdf8" stroke-width="5" stroke-dasharray="4 3"/>
+            <ellipse cx="75" cy="70" rx="18" ry="12" fill="#fed7aa" stroke="#ea580c" stroke-width="1.5"/>
+            <ellipse cx="102" cy="72" rx="16" ry="11" fill="#fed7aa" stroke="#ea580c" stroke-width="1.5"/>
+            <circle cx="88" cy="60" r="6" fill="#bae6fd" opacity="0.9"/>
+            <circle cx="100" cy="54" r="4" fill="#bae6fd" opacity="0.9"/>
+            <circle cx="72" cy="56" r="5" fill="#bae6fd" opacity="0.9"/>
+            <text x="80" y="106" text-anchor="middle" font-size="10" fill="#475569">肥皂溫水洗手並擦乾</text>
+          </svg>
+        </div>
+        <h3>準備與洗手</h3>
+        <p>用<strong>肥皂與溫水</strong>洗手並以乾淨紙巾<strong>完全擦乾</strong>。避免殘留糖分（如水果汁）或水分稀釋血液；若用酒精棉片，務必等完全揮發乾透再採血。</p>
+      </div>
+
+      <div class="guide-card">
+        <span class="guide-step-num">步驟 2</span>
+        <div class="guide-svg-box">
+          <svg viewBox="0 0 160 110" xmlns="http://www.w3.org/2000/svg">
+            <rect x="48" y="14" width="64" height="68" rx="12" fill="#f1f5f9" stroke="#0f766e" stroke-width="2.5"/>
+            <rect x="58" y="24" width="44" height="28" rx="4" fill="#ccfbf1" stroke="#0f766e" stroke-width="1.5"/>
+            <text x="80" y="42" text-anchor="middle" font-size="11" font-weight="bold" fill="#0f766e">插入試紙</text>
+            <circle cx="80" cy="66" r="6" fill="#0f766e"/>
+            <rect x="74" y="80" width="12" height="24" rx="2" fill="#ffffff" stroke="#0f766e" stroke-width="1.8"/>
+            <path d="M80 96 L80 86 M76 90 L80 85 L84 90" stroke="#0f766e" stroke-width="1.8" fill="none"/>
+            <text x="80" y="108" text-anchor="middle" font-size="9.5" fill="#475569">確認效期與機型相符</text>
+          </svg>
+        </div>
+        <h3>裝入採血針與試紙</h3>
+        <p>採血筆裝入<strong>全新無菌採血針</strong>（建議深度依膚質調整，13歲常用約 2–3）。確認血糖試紙效期與機型匹配，插入血糖機等待出現「血滴圖示」。</p>
+      </div>
+
+      <div class="guide-card">
+        <span class="guide-step-num">步驟 3</span>
+        <div class="guide-svg-box">
+          <svg viewBox="0 0 160 110" xmlns="http://www.w3.org/2000/svg">
+            <rect x="58" y="18" width="44" height="72" rx="22" fill="#fed7aa" stroke="#ea580c" stroke-width="2"/>
+            <rect x="66" y="26" width="28" height="22" rx="10" fill="#ffedd5" stroke="#fdba74" stroke-width="1.5"/>
+            <circle cx="58" cy="48" r="7" fill="#dc2626"/>
+            <circle cx="102" cy="48" r="7" fill="#dc2626"/>
+            <path d="M40 48 L50 48" stroke="#dc2626" stroke-width="2.5"/>
+            <path d="M120 48 L110 48" stroke="#dc2626" stroke-width="2.5"/>
+            <text x="24" y="42" text-anchor="middle" font-size="9.5" fill="#dc2626" font-weight="bold">側緣</text>
+            <text x="136" y="42" text-anchor="middle" font-size="9.5" fill="#dc2626" font-weight="bold">側緣</text>
+            <text x="80" y="64" text-anchor="middle" font-size="9.5" fill="#7c2d12">指腹較痛</text>
+            <text x="80" y="104" text-anchor="middle" font-size="10" fill="#475569">採血點選「手指兩側」</text>
+          </svg>
+        </div>
+        <h3>採血部位輪替</h3>
+        <p>採血位置選擇<strong>手指側緣</strong>（神經較少、較不痛），雙手十指輪流使用。採血前可先將手自然下垂輕甩或從掌心往指根輕推促進血流。</p>
+      </div>
+
+      <div class="guide-card">
+        <span class="guide-step-num">步驟 4</span>
+        <div class="guide-svg-box">
+          <svg viewBox="0 0 160 110" xmlns="http://www.w3.org/2000/svg">
+            <rect x="24" y="34" width="52" height="32" rx="14" fill="#fed7aa" stroke="#ea580c" stroke-width="1.8"/>
+            <path d="M76 46 Q86 50 76 58 Q68 52 76 46 Z" fill="#dc2626"/>
+            <rect x="86" y="46" width="24" height="10" rx="2" fill="#ffffff" stroke="#0f766e" stroke-width="1.8"/>
+            <rect x="108" y="24" width="38" height="54" rx="8" fill="#f1f5f9" stroke="#0f766e" stroke-width="2"/>
+            <rect x="114" y="34" width="26" height="22" rx="3" fill="#ccfbf1"/>
+            <text x="127" y="49" text-anchor="middle" font-size="12" font-weight="bold" fill="#0f766e">135</text>
+            <text x="80" y="96" text-anchor="middle" font-size="9.5" fill="#475569">輕觸試紙吸血，勿用力擠</text>
+          </svg>
+        </div>
+        <h3>吸血與判讀</h3>
+        <p>讓血滴自然形成小圓珠，將試紙吸取區<strong>輕觸血滴邊緣</strong>吸入（切勿用力擠壓指尖，以免組織液混入造成誤差）。等待約 5 秒顯示數值並記錄。</p>
+      </div>
+
+      <div class="guide-card">
+        <span class="guide-step-num">步驟 5</span>
+        <div class="guide-svg-box">
+          <svg viewBox="0 0 160 110" xmlns="http://www.w3.org/2000/svg">
+            <rect x="46" y="32" width="68" height="60" rx="6" fill="#fef3c7" stroke="#d97706" stroke-width="2.2"/>
+            <rect x="42" y="24" width="76" height="12" rx="4" fill="#d97706"/>
+            <path d="M80 48 L80 76 M68 62 L92 62" stroke="#b45309" stroke-width="4" stroke-linecap="round"/>
+            <path d="M80 8 L80 22" stroke="#dc2626" stroke-width="2.5"/>
+            <text x="80" y="106" text-anchor="middle" font-size="10" fill="#475569">退針放入尖銳物收集盒</text>
+          </svg>
+        </div>
+        <h3>止血與安全退針</h3>
+        <p>以乾淨棉球輕壓止血。將用過的採血針<strong>退入硬質尖銳物收集盒</strong>（切勿隨意丟進一般垃圾袋），試紙依一般醫療廢棄物處理。</p>
+      </div>
+    </div>
+
+    <div class="callout"><strong>小提醒：</strong>建議採血針<strong>每次更換</strong>，重複使用會變鈍導致疼痛增加、皮膚角質受損或感染風險。</div>`,
+    '04-cgm': () => {
     const st = getTIRStats();
     return `
-      <div class="breadcrumb">04 血糖監控 / CGM判讀與曲線圖</div>
-      <h1 class="page-title">亞培 CGM 判讀與趨勢曲線</h1>
+      <div class="breadcrumb">04 血糖監控 / 亞培CGM使用方式與判讀</div>
+      <h1 class="page-title">亞培 CGM 使用方式（圖解說明）與趨勢曲線</h1>
+
+      <h2>一、亞培 CGM（瞬感 / FreeStyle Libre）標準安裝與使用流程</h2>
+      <div class="guide-grid">
+        <div class="guide-card">
+          <span class="guide-step-num">步驟 1</span>
+          <div class="guide-svg-box">
+            <svg viewBox="0 0 160 110" xmlns="http://www.w3.org/2000/svg">
+              <circle cx="80" cy="24" r="14" fill="#cbd5e1"/>
+              <rect x="58" y="40" width="44" height="52" rx="10" fill="#e2e8f0"/>
+              <rect x="102" y="42" width="16" height="44" rx="8" fill="#fed7aa" stroke="#ea580c" stroke-width="1.5"/>
+              <rect x="42" y="42" width="16" height="44" rx="8" fill="#fed7aa" stroke="#ea580c" stroke-width="1.5"/>
+              <circle cx="110" cy="60" r="6" fill="#0f766e"/>
+              <circle cx="110" cy="60" r="10" fill="none" stroke="#0f766e" stroke-width="1.5" stroke-dasharray="3 2"/>
+              <text x="80" y="106" text-anchor="middle" font-size="9.5" fill="#475569">上臂後側平整處（左右輪替）</text>
+            </svg>
+          </div>
+          <h3>選擇部位與清潔</h3>
+          <p>選擇<strong>上臂後側</strong>脂肪較厚、平整處，避開痣、疤痕與硬塊（每次更換左右輪替）。用酒精棉片清潔消毒，<strong>務必完全晾乾</strong>再裝設。</p>
+        </div>
+
+        <div class="guide-card">
+          <span class="guide-step-num">步驟 2</span>
+          <div class="guide-svg-box">
+            <svg viewBox="0 0 160 110" xmlns="http://www.w3.org/2000/svg">
+              <rect x="30" y="64" width="100" height="22" rx="11" fill="#fed7aa" stroke="#ea580c" stroke-width="1.5"/>
+              <path d="M58 24 L102 24 L110 64 L50 64 Z" fill="#f1f5f9" stroke="#0f766e" stroke-width="2.2"/>
+              <rect x="66" y="14" width="28" height="10" rx="3" fill="#0f766e"/>
+              <path d="M80 4 L80 12 M75 9 L80 14 L85 9" stroke="#0f766e" stroke-width="2" fill="none"/>
+              <text x="80" y="102" text-anchor="middle" font-size="9.5" fill="#475569">對準後垂直用力下壓聽到喀聲</text>
+            </svg>
+          </div>
+          <h3>垂直貼合與壓實</h3>
+          <p>將裝好感測器的敷貼器對準乾燥的皮膚，<strong>垂直用力向下壓到底</strong>（會聽到輕微「喀」聲）。移開後輕壓白色圓盤邊緣約 5–10 秒確認牢固。</p>
+        </div>
+
+        <div class="guide-card">
+          <span class="guide-step-num">步驟 3</span>
+          <div class="guide-svg-box">
+            <svg viewBox="0 0 160 110" xmlns="http://www.w3.org/2000/svg">
+              <rect x="36" y="20" width="44" height="72" rx="8" fill="#1e293b"/>
+              <rect x="40" y="28" width="36" height="54" rx="4" fill="#ccfbf1"/>
+              <text x="58" y="54" text-anchor="middle" font-size="11" font-weight="bold" fill="#0f766e">60</text>
+              <text x="58" y="66" text-anchor="middle" font-size="8" fill="#0f766e">分鐘暖機</text>
+              <path d="M86 44 Q98 56 86 68" fill="none" stroke="#0f766e" stroke-width="2.5" stroke-linecap="round"/>
+              <path d="M92 38 Q108 56 92 74" fill="none" stroke="#14b8a6" stroke-width="2" stroke-linecap="round"/>
+              <circle cx="118" cy="56" r="14" fill="#ffffff" stroke="#0f766e" stroke-width="2.5"/>
+              <text x="118" y="60" text-anchor="middle" font-size="8.5" font-weight="bold" fill="#0f766e">CGM</text>
+              <text x="80" y="106" text-anchor="middle" font-size="9.5" fill="#475569">手機或讀取器靠近感應啟動</text>
+            </svg>
+          </div>
+          <h3>啟動與暖機 60 分鐘</h3>
+          <p>開啟亞培 App（或專用讀取器）靠近感測器啟動。新感測器需<strong>暖機 60 分鐘</strong>才會開始顯示數值，暖機期間若有不適請改用指尖血糖機。</p>
+        </div>
+
+        <div class="guide-card">
+          <span class="guide-step-num">步驟 4</span>
+          <div class="guide-svg-box">
+            <svg viewBox="0 0 160 110" xmlns="http://www.w3.org/2000/svg">
+              <rect x="24" y="18" width="112" height="66" rx="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+              <rect x="24" y="34" width="112" height="32" fill="rgba(22,163,74,0.14)"/>
+              <polyline points="30,58 50,52 72,38 94,44 116,32 130,36" fill="none" stroke="#0f766e" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+              <circle cx="130" cy="36" r="4" fill="#16a34a"/>
+              <text x="80" y="102" text-anchor="middle" font-size="9.5" fill="#475569">同時看「數字」與「趨勢箭頭」</text>
+            </svg>
+          </div>
+          <h3>日常配戴與讀值</h3>
+          <p>可正常淋浴或短時間游泳（留意防水深度與時間限制），配戴期間最長約 14 天。判讀時除了看當前數字，更要搭配<strong>趨勢箭頭</strong>提前因應。</p>
+        </div>
+      </div>
+
+      <h2>二、亞培 CGM 趨勢箭頭代表意義</h2>
+      <div class="arrow-grid">
+        <div class="arrow-card"><div class="arrow-sym" style="color:#d97706">↑</div><strong>快速上升</strong><br>每分鐘上升超過 2 mg/dL</div>
+        <div class="arrow-card"><div class="arrow-sym" style="color:#ca8a04">↗</div><strong>慢慢上升</strong><br>每分鐘上升約 1–2 mg/dL</div>
+        <div class="arrow-card"><div class="arrow-sym" style="color:#16a34a">→</div><strong>平穩維持</strong><br>每分鐘變化少於 1 mg/dL</div>
+        <div class="arrow-card"><div class="arrow-sym" style="color:#ea580c">↘</div><strong>慢慢下降</strong><br>每分鐘下降約 1–2 mg/dL</div>
+        <div class="arrow-card"><div class="arrow-sym" style="color:#dc2626">↓</div><strong>快速下降</strong><br>每分鐘下降超過 2 mg/dL</div>
+      </div>
+
+      <div class="callout danger"><strong>配戴注意：</strong>① <strong>時間延遲：</strong>CGM 比指尖血糖約慢 5–10 分鐘，血糖劇烈波動時務必核對血糖機。② <strong>壓迫性低血糖：</strong>睡覺壓到感測器可能出現假性偏低，先翻身並用指尖血糖機確認。③ <strong>高劑量維生素 C</strong> 可能影響部分機型判讀。</div>
+
+      <h2>三、血糖區間與趨勢曲線</h2>
       <div class="callout"><span class="badge badge-green">綠色 70–180：TIR</span> <span class="badge badge-yellow">黃色 &gt;180：TAR</span> <span class="badge badge-red">紅色 &lt;70：TBR</span></div>
       <canvas id="cgmCanvas" width="900" height="260" style="width:100%;max-width:900px;background:var(--bg);border:1px solid var(--border);border-radius:8px;"></canvas>
       <div class="tir-bar"><div class="tir-low" style="width:${st.low}%">${st.low>8?'TBR '+st.low+'%':''}</div><div class="tir-in" style="width:${st.inRange}%">${st.inRange>12?'TIR '+st.inRange+'%':''}</div><div class="tir-high" style="width:${st.high}%">${st.high>8?'TAR '+st.high+'%':''}</div></div>
       <h2>匯入亞培 CGM CSV</h2>
       <input type="file" accept=".csv" onchange="importCGMCsv(event)">`;
   },
-  '04-log': () => `
+    '04-log': () => `
     <div class="breadcrumb">04 血糖監控 / 每日血糖日誌</div>
     <h1 class="page-title">每日血糖日誌（本機儲存）</h1>
     <div class="form-row">
-      <div class="form-group"><label>日期</label><input type="date" id="glDate" value="${todayStr()}"></div>
+      <div class="form-group"><label>日期</label><input type="date" id="glDate" value="${new Date().toISOString().slice(0,10)}"></div>
       <div class="form-group"><label>時間</label><input type="time" id="glTime" value="12:00"></div>
       <div class="form-group"><label>時段</label><select id="glSlot"><option>起床</option><option>早餐前</option><option>早餐後</option><option>午餐前</option><option>午餐後</option><option>晚餐前</option><option>晚餐後</option><option>睡前</option><option>凌晨</option></select></div>
       <div class="form-group"><label>血糖</label><input type="number" id="glVal" placeholder="135"></div>
@@ -1082,7 +1468,7 @@ const PAGES = {
       ${state.glucoseLogs.slice().reverse().map((l,idx)=>{
         const rIdx = state.glucoseLogs.length-1-idx;
         const c = l.value<70?'badge-red':(l.value>180?'badge-yellow':'badge-green');
-        return `<tr><td>${l.date} ${l.time}</td><td>${l.slot}</td><td><span class="badge ${c}">${l.value}</span></td><td>${l.trend}</td><td>${l.carbs}g</td><td>${escapeHtml(l.insulin||'')} ${escapeHtml(l.note||'')}</td><td><button class="btn-outline" onclick="if(confirm(\'確定刪除這筆紀錄？\'))state.glucoseLogs.splice(${rIdx},1);saveState();openPage('04-log')">刪</button></td></tr>`;
+        return `<tr><td>${l.date} ${l.time}</td><td>${l.slot}</td><td><span class="badge ${c}">${l.value}</span></td><td>${l.trend}</td><td>${l.carbs}g</td><td>${l.insulin||''} ${l.note||''}</td><td><button class="btn-outline" onclick="state.glucoseLogs.splice(${rIdx},1);saveState();openPage('04-log')">刪</button></td></tr>`;
       }).join('')}
     </table></div>`,
   '04-diff': () => `<div class="breadcrumb">04 血糖監控 / CGM不等於血糖機</div><h1 class="page-title">非常重要：CGM 不等於指尖血糖機</h1><div class="callout danger">症狀與 CGM 不符、血糖快速變化、懷疑低血糖或感測器異常時，請務必使用指尖血糖機確認。</div>`,
@@ -1134,20 +1520,8 @@ const PAGES = {
     <h1 class="page-title">學校生活與緊急照護計畫</h1>
     <ul><li>上課／考試允許必要血糖監測與低血糖處理。</li><li>學校緊急照護包：血糖機、CGM 設備、快補糖食物、胰島素、注射用品、緊急處置計畫與升糖素（必要時）。</li></ul>`,
 
-  '10-hypo': () => `<div class="breadcrumb">10 緊急狀況 / 低血糖</div><h1 class="page-title">低血糖處理（15-15 原則）</h1>
-<div class="callout danger"><strong>昏迷、抽搐或無法吞嚥：</strong>不可餵食餵水。讓病人側躺，打 119，有升糖素就照醫囑使用。</div>
-<h2>清醒、能吞嚥（血糖 &lt; 70 mg/dL）</h2><ol>
-<li>吃約 15 g 快速糖：葡萄糖片（看包裝換算）、含糖果汁或汽水約 150 mL，或砂糖 15 g。</li>
-<li>15 分鐘後複測；仍 &lt; 70 就再吃一次。</li>
-<li>回升後，若 1 小時內不會用餐，補一份點心。</li></ol>
-<div class="callout warn">兒童青少年常以每公斤 0.3 g 計算（體重不到 50 kg 會少於 15 g），請依醫療團隊指示。巧克力、餅乾升糖慢，不適合急救。血糖 &lt; 54 mg/dL 屬嚴重偏低，立即處理並告知醫師。</div>`,
-
-  '10-dka': () => `<div class="breadcrumb">10 緊急狀況 / 高血糖與酮酸中毒</div><h1 class="page-title">高血糖、酮體升高、DKA 與生病日</h1>
-<div class="callout danger"><strong>立即就醫：</strong>持續嘔吐（超過 2 小時）、腹痛、呼吸深快、呼氣有水果味、嗜睡或意識混亂，或血酮 ≥ 3.0 mmol/L。</div>
-<h2>生病日</h2><ul><li>不可自行停打長效（基礎）胰島素。</li><li>血糖持續 &gt; 250 mg/dL 或身體不適時，每 2–4 小時測血糖與血酮。</li><li>少量多次補水。</li></ul>
-<h2>血酮（mmol/L）</h2><div class="table-wrap"><table style="min-width:0"><tr><th>數值</th><th>怎麼做</th></tr>
-<tr><td>&lt; 0.6</td><td>正常，持續觀察</td></tr><tr><td>0.6–1.4</td><td>補水、2 小時內複測、聯絡醫療團隊調整胰島素</td></tr>
-<tr><td>1.5–2.9</td><td>立刻聯絡醫療團隊</td></tr><tr><td>≥ 3.0</td><td>直接掛急診</td></tr></table></div>`,
+  '10-hypo': () => `<div class="breadcrumb">10 緊急狀況 / 低血糖</div><h1 class="page-title">低血糖處理（15-15 原則）</h1><div class="callout danger">血糖 &lt; 70 mg/dL：補充 15g 快速糖分 → 等 15 分鐘複測；意識不清勿灌食，立即送醫或依醫囑使用升糖素。</div>`,
+  '10-dka': () => `<div class="breadcrumb">10 緊急狀況 / 高血糖與酮酸中毒</div><h1 class="page-title">高血糖、酮體升高、DKA 與生病日</h1><p>生病日不可自行停用長效胰島素；出現噁心、嘔吐、腹痛、呼吸急促或嗜睡立即就醫。</p>`,
 
   '11-follow': () => `<div class="breadcrumb">11 長期追蹤 / 追蹤項目</div><h1 class="page-title">長期追蹤項目</h1><p>每 3 個月追蹤 HbA1c 與生長發育；依醫囑追蹤 C-peptide、胰臟自體抗體、腎功能、眼睛檢查、甲狀腺與血脂。</p>`
 };
@@ -1184,7 +1558,7 @@ function addGlucoseLog() {
   saveState(); openPage('04-log');
 }
 function addExLog() {
-  state.exerciseLogs.push({ date: todayStr(), activity: document.getElementById('exName').value, duration: Number(document.getElementById('exMin').value||0), preBG: Number(document.getElementById('exPre').value||0), postBG: Number(document.getElementById('exPost').value||0) });
+  state.exerciseLogs.push({ date: new Date().toISOString().slice(0,10), activity: document.getElementById('exName').value, duration: Number(document.getElementById('exMin').value||0), preBG: Number(document.getElementById('exPre').value||0), postBG: Number(document.getElementById('exPost').value||0) });
   saveState(); openPage('07-exercise');
 }
 function importCGMCsv(e) {
@@ -1195,7 +1569,7 @@ function importCGMCsv(e) {
     r.result.split(/\r?\n/).forEach(line => {
       const m = line.match(/(\d{1,2}:\d{2}).*?,(\d{2,3})/);
       if (m && Number(m[2])>=35 && Number(m[2])<=500) {
-        state.glucoseLogs.push({ date: todayStr(), time: m[1], slot: 'CGM', value: Number(m[2]), trend: '→', carbs: 0, note: 'CSV' });
+        state.glucoseLogs.push({ date: new Date().toISOString().slice(0,10), time: m[1], slot: 'CGM', value: Number(m[2]), trend: '→', carbs: 0, note: 'CSV' });
         n++;
       }
     });
@@ -1307,13 +1681,10 @@ function collapseSidebar() {
 (function bindContentAutoCollapse() {
   const mainEl = document.getElementById('mainContent');
   if (!mainEl) return;
-  mainEl.addEventListener('click', () => {
+  mainEl.addEventListener('pointerdown', () => {
     collapseSidebar();
   }, { passive: true });
 })();
-
-document.addEventListener('keydown', e => { if (e.key === 'Escape') collapseSidebar(); });
-if (window.innerWidth <= 768) collapseSidebar();
 
 renderTree();
 openPage('dashboard');
