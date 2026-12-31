@@ -111,7 +111,7 @@
   aside.sidebar {
     width: 295px; max-width: 80vw; height: 100%; background: var(--sidebar-bg);
     border-right: 1px solid var(--border); display: flex; flex-direction: column;
-    transition: transform 0.22s ease, width 0.22s ease; flex-shrink: 0; z-index: 22;
+    flex-shrink: 0; z-index: 22;
   }
   aside.sidebar.collapsed { width: 0; min-width: 0; border-right: none; overflow: hidden; }
   .sidebar-search { padding: 8px; border-bottom: 1px solid var(--border); }
@@ -138,16 +138,16 @@
     border: 1px solid rgba(15, 118, 110, 0.22); border-left: none;
     border-radius: 0 12px 12px 0; z-index: 40; display: flex; flex-direction: column;
     align-items: center; justify-content: space-between; padding: 8px 0;
-    backdrop-filter: blur(2px); touch-action: none; user-select: none;
+    touch-action: none; user-select: none;
     transition: background 0.2s ease, color 0.2s ease;
   }
   .side-rail:hover, .side-rail:active { background: rgba(15, 118, 110, 0.35); color: #fff; }
   .rail-arrow {
-    width: 100%; height: 44px; background: transparent; border: none; color: #fff;
+    width: 100%; height: 44px; background: transparent; border: none; color: inherit; touch-action: manipulation;
     font-size: 15px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center;
   }
   .rail-toggle {
-    writing-mode: vertical-rl; font-size: 11px; letter-spacing: 2px;
+    writing-mode: vertical-rl; touch-action: manipulation; font-size: 11px; letter-spacing: 2px;
     background: rgba(255,255,255,0.22); border: none; color: inherit;
     padding: 8px 2px; border-radius: 6px; cursor: pointer;
   }
@@ -210,8 +210,8 @@
   .inj-info { flex: 1; min-width: 240px; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
 
   @media (max-width: 768px) {
-    aside.sidebar { position: fixed; left: 30px; top: 52px; height: calc(100dvh - 52px); box-shadow: 4px 0 16px rgba(0,0,0,0.2); }
-    aside.sidebar.collapsed { left: -330px; width: 295px; }
+    aside.sidebar { position: fixed; left: 30px; top: 52px; height: calc(100dvh - 52px); box-shadow: 4px 0 16px rgba(0,0,0,0.2); transition: transform .16s ease-out, visibility 0s; will-change: transform; }
+    aside.sidebar.collapsed { width: 295px; transform: translateX(calc(-100% - 40px)); visibility: hidden; box-shadow: none; transition: transform .16s ease-out, visibility 0s .16s; }
     main.content { padding: 12px 12px calc(120px + env(safe-area-inset-bottom)) 40px; }
   }
 
@@ -236,6 +236,8 @@
   .mod-title { font-size: 14.5px; font-weight: 700; margin: 2px 0 4px; }
   .mod-desc { font-size: 12.5px; color: var(--muted); }
   .teachback-item { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); margin-bottom: 6px; font-size: 13px; }
+  .side-rail { cursor: pointer; touch-action: none; }
+  .rail-toggle { flex: 1; width: 100%; }
 </style>
 </head>
 <body>
@@ -285,7 +287,7 @@
 
   <div class="side-rail" id="sideRail" aria-label="目錄開關與右欄滑動控制">
     <button class="rail-arrow" id="railUpBtn" title="右欄向上捲動" onclick="scrollContent(-340)">▲</button>
-    <button class="rail-toggle" id="railToggleBtn" title="隱藏/顯示左欄" onclick="toggleSidebar()">目錄</button>
+    <button class="rail-toggle" id="railToggleBtn" title="隱藏/顯示左欄">隱藏目錄</button>
     <button class="rail-arrow" id="railDownBtn" title="右欄向下捲動" onclick="scrollContent(340)">▼</button>
   </div>
 
@@ -328,6 +330,7 @@ const defaultState = {
   teachBackChecks: {}
 };
 
+function today() { return new Date().toLocaleDateString('sv-SE'); }
 let state = loadState();
 function loadState() {
   try {
@@ -366,20 +369,23 @@ function exportData() {
   const blob = new Blob([txt], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `青少年糖尿病照護_${new Date().toISOString().slice(0,10)}.json`;
+  a.download = `青少年糖尿病照護_${today()}.json`;
   a.click();
 }
 function importData(e) {
   const file = e.target.files[0]; if (!file) return;
+  e.target.value = '';
   const r = new FileReader();
   r.onload = () => {
     try {
       const parsed = JSON.parse(r.result);
       if (typeof parsed !== 'object' || parsed === null) throw new Error('invalid');
-      const merge = confirm('按「確定」合併至現有資料；按「取消」覆蓋現有資料。');
+      const merge = confirm('按「確定」合併至現有資料；按「取消」改用覆蓋。');
+      if (!merge && !confirm('覆蓋會刪除目前所有紀錄，確定要覆蓋嗎？按「取消」放棄匯入。')) return;
+      const uniq = (list) => [...new Map(list.map(x => [JSON.stringify(x), x])).values()];
       if (merge) {
-        const mergedLogs = [...state.glucoseLogs, ...(Array.isArray(parsed.glucoseLogs) ? parsed.glucoseLogs : [])];
-        const mergedEx = [...state.exerciseLogs, ...(Array.isArray(parsed.exerciseLogs) ? parsed.exerciseLogs : [])];
+        const mergedLogs = uniq([...state.glucoseLogs, ...(Array.isArray(parsed.glucoseLogs) ? parsed.glucoseLogs : [])]);
+        const mergedEx = uniq([...state.exerciseLogs, ...(Array.isArray(parsed.exerciseLogs) ? parsed.exerciseLogs : [])]);
         state = {
           ...state,
           ...parsed,
@@ -408,6 +414,7 @@ function scrollContent(delta) {
 (function bindRailSwipe() {
   const rail = document.getElementById('sideRail');
   let startY = 0, lastY = 0, moved = false;
+  rail.addEventListener('click', (e) => { if (!e.target.closest('.rail-arrow')) toggleSidebar(); });
   rail.addEventListener('touchstart', (e) => {
     if (!e.touches.length) return;
     startY = lastY = e.touches[0].clientY;
@@ -417,7 +424,7 @@ function scrollContent(delta) {
     if (!e.touches.length) return;
     const y = e.touches[0].clientY;
     const dy = lastY - y;
-    if (Math.abs(y - startY) > 6) moved = true;
+    if (Math.abs(y - startY) > 12) moved = true;
     document.getElementById('mainContent').scrollTop += dy * 1.4;
     lastY = y;
   }, { passive: true });
@@ -431,7 +438,7 @@ const MEALS_100 = [
   { id: 4, cat: '早餐', name: '地瓜半條＋無糖豆漿＋荷包蛋', carbs: 36, kcal: 325, gi: '中', note: '帶皮蒸烤留纖維' },
   { id: 5, cat: '早餐', name: '起司番茄全麥貝果半個＋優格飲(無糖)', carbs: 35, kcal: 310, gi: '中', note: '搭配生菜；貝果仍含半精製麵粉需留意份量' },
   { id: 6, cat: '早餐', name: '蕎麥麵線湯＋瘦肉片＋青菜', carbs: 44, kcal: 340, gi: '中', note: '湯頭少油少鹽' },
-  { id: 7, cat: '午餐', name: '糙米飯1碗＋香煎雞胸＋燙青菜＋蒸蛋', carbs: 55, kcal: 510, gi: '低', note: '先吃菜與肉再吃飯' },
+  { id: 7, cat: '午餐', name: '糙米飯1碗＋香煎雞胸＋燙青菜＋蒸蛋', carbs: 65, kcal: 580, gi: '低', note: '先吃菜與肉再吃飯' },
   { id: 8, cat: '午餐', name: '五穀飯0.8碗＋滷牛腱＋炒高麗菜＋涼拌豆腐', carbs: 48, kcal: 495, gi: '低', note: '滷汁不淋飯' },
   { id: 9, cat: '午餐', name: '鮭魚烤飯糰1.5顆＋海帶芽湯＋花椰菜', carbs: 52, kcal: 470, gi: '中', note: 'Omega-3 有助整體代謝' },
   { id: 10, cat: '午餐', name: '藜麥飯0.8碗＋去皮烤雞腿＋菠菜＋毛豆', carbs: 47, kcal: 505, gi: '低', note: '高蛋白飽足感佳' },
@@ -528,19 +535,19 @@ const MEALS_100 = [
 ];
 
 const FOOD_DB = [
-  { name: '白飯（1碗 160g）', cat: '穀物澱粉', gi: '73', carbs: 45, kcal: 205, glBase: 33, serve: '1碗', tier: '減少', alt: '改混一半糙米或五穀米', insNote: '短效胰島素需依碳水總量計算' },
-  { name: '糙米飯（1碗 160g）', cat: '穀物澱粉', gi: '53', carbs: 41, kcal: 190, glBase: 22, serve: '1碗', tier: '推薦', alt: '搭配蔬菜與蛋白質', insNote: '仍須計算碳水化合物總量' },
+  { name: '白飯（1碗 160g）', cat: '穀物澱粉', gi: '73', carbs: 60, kcal: 280, glBase: 44, serve: '1碗', tier: '減少', alt: '改混一半糙米或五穀米', insNote: '短效胰島素需依碳水總量計算' },
+  { name: '糙米飯（1碗 160g）', cat: '穀物澱粉', gi: '53', carbs: 60, kcal: 280, glBase: 32, serve: '1碗', tier: '推薦', alt: '搭配蔬菜與蛋白質', insNote: '仍須計算碳水化合物總量' },
   { name: '傳統大燕麥片（乾重 50g）', cat: '穀物澱粉', gi: '55', carbs: 32, kcal: 185, glBase: 18, serve: '50g', tier: '推薦', alt: '搭配無糖豆漿或蛋', insNote: '優先選原片燕麥' },
   { name: '全麥吐司（1片 40g）', cat: '穀物澱粉', gi: '65', carbs: 19, kcal: 105, glBase: 12, serve: '1片', tier: '適量', alt: '夾雞蛋、起司與小黃瓜', insNote: '確認真正全穀成分' },
   { name: '地瓜（帶皮中半條）', cat: '穀物澱粉', gi: '61', carbs: 25, kcal: 115, glBase: 15, serve: '半條', tier: '適量', alt: '搭配蛋白質與青菜', insNote: '屬澱粉類，需計入碳水' },
   { name: '冰地瓜（中半條約 100g）', cat: '穀物澱粉', gi: '50', carbs: 24, kcal: 110, glBase: 12, serve: '100g', tier: '推薦', alt: '冷藏後抗性澱粉增加', insNote: '仍屬澱粉類，需計入碳水總量' },
-  { name: '十穀米（熟 1碗 160g）', cat: '穀物澱粉', gi: '50', carbs: 39, kcal: 195, glBase: 20, serve: '1碗', tier: '推薦', alt: '取代白飯增加膳食纖維', insNote: '仍須計算碳水化合物總量' },
-  { name: '燕麥米（熟 1碗 160g）', cat: '穀物澱粉', gi: '48', carbs: 37, kcal: 185, glBase: 18, serve: '1碗', tier: '推薦', alt: '可與糙米混合煮', insNote: '含β-葡聚醣，需算碳水' },
-  { name: '黑米／紫米（熟 1碗 160g）', cat: '穀物澱粉', gi: '58–65', carbs: 42, kcal: 200, glBase: 24, serve: '1碗', tier: '適量', alt: '紫米較黏升糖略快，黑米較佳；不宜因深色多吃', insNote: '需計算碳水總量' },
+  { name: '十穀米（熟 1碗 160g）', cat: '穀物澱粉', gi: '50', carbs: 60, kcal: 280, glBase: 30, serve: '1碗', tier: '推薦', alt: '取代白飯增加膳食纖維', insNote: '仍須計算碳水化合物總量' },
+  { name: '燕麥米（熟 1碗 160g）', cat: '穀物澱粉', gi: '48', carbs: 60, kcal: 280, glBase: 29, serve: '1碗', tier: '推薦', alt: '可與糙米混合煮', insNote: '含β-葡聚醣，需算碳水' },
+  { name: '黑米／紫米（熟 1碗 160g）', cat: '穀物澱粉', gi: '58–65', carbs: 60, kcal: 280, glBase: 37, serve: '1碗', tier: '適量', alt: '紫米較黏升糖略快，黑米較佳；不宜因深色多吃', insNote: '需計算碳水總量' },
   { name: '藜麥（熟 1碗 150g）', cat: '穀物澱粉', gi: '53', carbs: 31, kcal: 180, glBase: 16, serve: '1碗', tier: '推薦', alt: '蛋白質與纖維較白飯高', insNote: '需計算碳水總量' },
   { name: '大麥（熟 1碗 160g）', cat: '穀物澱粉', gi: '25–38', carbs: 40, kcal: 190, glBase: 11, serve: '1碗', tier: '推薦', alt: '完整大麥粒富含 β-葡聚醣與水溶性纖維', insNote: '低GI但仍含澱粉，需算碳水' },
   { name: '薏仁（熟 1碗 160g）', cat: '穀物澱粉', gi: '39–78', carbs: 39, kcal: 185, glBase: 15, serve: '1碗', tier: '適量', alt: 'GI 實測差異大，不宜與大麥混為一談，注意烹煮軟爛度', insNote: '需計入當餐澱粉總醣量' },
-  { name: '蕎麥麵（熟 1碗 180g）', cat: '穀物澱粉', gi: '54', carbs: 39, kcal: 185, glBase: 21, serve: '1碗', tier: '適量', alt: '選蕎麥比例高的產品', insNote: '沾醬少用，計入碳水' },
+  { name: '蕎麥麵（熟 1碗 180g）', cat: '穀物澱粉', gi: '54', carbs: 45, kcal: 210, glBase: 24, serve: '1碗', tier: '適量', alt: '選蕎麥比例高的產品', insNote: '沾醬少用，計入碳水' },
   { name: '綠豆（生重 50g／無糖湯）', cat: '穀物澱粉', gi: '38', carbs: 30, kcal: 170, glBase: 11, serve: '50g', tier: '適量', alt: '選無糖綠豆湯或100%純綠豆冬粉', insNote: '屬全穀雜糧/澱粉類，需算碳水' },
   { name: '芭樂（1份約 150g）', cat: '水果', gi: '31', carbs: 13, kcal: 60, glBase: 4, serve: '1份', tier: '推薦', alt: '完整水果優先', insNote: '低升糖負荷，約 1 份水果碳水' },
   { name: '奇異果（1顆約 100g）', cat: '水果', gi: '50', carbs: 14, kcal: 61, glBase: 7, serve: '1顆', tier: '推薦', alt: '完整水果優先，不打成果汁', insNote: '約 1 份水果碳水，維生素C高' },
@@ -585,10 +592,10 @@ const GRAINS_15 = [
   { id: 'G003', name: '紅米', en: 'Red rice', gi: '約78', giNum: 78, carbs: 76.0, fiber: 4.0, avail30: 21.6, gl30: '16.8', glClass: '中', serve: '20–30g', tip: '注意糯性品種', tier: '注意份量', ratio: 2.8 },
   { id: 'G004', name: '紫米', en: 'Purple glutinous rice', gi: '約65*', giNum: 65, carbs: 76.0, fiber: 4.0, avail30: 21.6, gl30: '14.0', glClass: '中', serve: '15–25g', tip: '不宜因為深色就增加份量', tier: '注意份量', ratio: 2.6 },
   { id: 'G005', name: '燕麥', en: 'Oats', gi: '55', giNum: 55, carbs: 66.3, fiber: 10.6, avail30: 16.7, gl30: '9.2', glClass: '低', serve: '20–30g', tip: '優先選傳統燕麥片', tier: '優先選擇', ratio: 4.0 },
-  { id: 'G006', name: '大麥', en: 'Barley', gi: '25–38', giNum: 32, carbs: 77.7, fiber: 15.6, avail30: 18.6, gl30: '5.6–7.1', glClass: '低', serve: '20–30g', tip: '優先選完整大麥粒', tier: '優先選擇', ratio: 3.2 },
-  { id: 'G007', name: '蕎麥', en: 'Buckwheat', gi: '54', giNum: 54, carbs: 71.5, fiber: 10.0, avail30: 18.5, gl30: '10.0', glClass: '中', serve: '20–30g', tip: '選完整蕎麥粒', tier: '優先選擇', ratio: 3.0 },
+  { id: 'G006', name: '大麥', en: 'Barley', gi: '25–38', giNum: 32, carbs: 77.7, fiber: 15.6, avail30: 18.6, gl30: '4.7–7.1', glClass: '低', serve: '20–30g', tip: '優先選完整大麥粒', tier: '優先選擇', ratio: 3.2 },
+  { id: 'G007', name: '蕎麥', en: 'Buckwheat', gi: '54', giNum: 54, carbs: 71.5, fiber: 10.0, avail30: 18.5, gl30: '10.0', glClass: '低', serve: '20–30g', tip: '選完整蕎麥粒', tier: '優先選擇', ratio: 3.0 },
   { id: 'G008', name: '藜麥', en: 'Quinoa', gi: '53', giNum: 53, carbs: 64.2, fiber: 7.0, avail30: 17.2, gl30: '9.1', glClass: '低', serve: '20–30g', tip: '可搭配其他穀物', tier: '適合搭配', ratio: 3.0 },
-  { id: 'G009', name: '小米', en: 'Millet', gi: '64–71', giNum: 68, carbs: 72.9, fiber: 8.5, avail30: 19.3, gl30: '12.0–13.7', glClass: '中', serve: '20–25g', tip: '避免煮成稀粥', tier: '注意份量', ratio: 3.5 },
+  { id: 'G009', name: '小米', en: 'Millet', gi: '64–71', giNum: 68, carbs: 72.9, fiber: 8.5, avail30: 19.3, gl30: '12.4–13.7', glClass: '中', serve: '20–25g', tip: '避免煮成稀粥', tier: '注意份量', ratio: 3.5 },
   { id: 'G010', name: '玉米', en: 'Corn', gi: '53–75', giNum: 64, carbs: 74.0, fiber: 7.3, avail30: 20.0, gl30: '10.6–15.0', glClass: '中', serve: '20–30g', tip: '玉米粒也要計入澱粉', tier: '注意份量', ratio: 2.5 },
   { id: 'G011', name: '高粱', en: 'Sorghum', gi: '53–62', giNum: 58, carbs: 72.1, fiber: 6.7, avail30: 19.6, gl30: '10.4–12.2', glClass: '中', serve: '20–30g', tip: '建議混合其他穀物', tier: '適合搭配', ratio: 2.8 },
   { id: 'G012', name: '黑麥', en: 'Rye', gi: '約55', giNum: 55, carbs: 76.0, fiber: 15.1, avail30: 18.3, gl30: '10.1', glClass: '中', serve: '20–30g', tip: '優先選完整穀粒', tier: '優先選擇', ratio: 3.0 },
@@ -691,7 +698,7 @@ function renderTree(q = '') {
     if (!list.length) return '';
     return `
       <div class="tree-group ${kw || g.open ? 'open' : ''}" id="tg-${gi}">
-        <div class="tree-folder" onclick="document.getElementById('tg-${gi}').classList.toggle('open')">📁 ${g.folder}</div>
+        <div class="tree-folder" onclick="TREE_DATA[${gi}].open = this.parentNode.classList.toggle('open')">📁 ${g.folder}</div>
         <div class="tree-children">
           ${list.map(it => `<div class="tree-item ${currentPageId===it.id?'active':''}" onclick="openPage('${it.id}'); if(window.innerWidth<=768) toggleSidebar();">📄 ${it.label}</div>`).join('')}
         </div>
@@ -830,7 +837,7 @@ const PAGES = {
         <h3>1. 低血糖（&lt; 70 mg/dL）</h3>
         <p><strong>症狀：</strong>手抖、冒冷汗、心悸、飢餓、頭暈、注意力不集中；嚴重時意識不清、抽搐。</p>
         <ol>
-          <li>意識清楚且能吞嚥：立即補充約 <strong>15 g</strong> 快速吸收醣類。</li>
+          <li>意識清楚且能吞嚥：立即補充快速吸收醣類：約 <strong>15 g</strong>（體重未滿 50 公斤約每公斤 0.3 g）。</li>
           <li><strong>15 分鐘後</strong>重新測量血糖。</li>
           <li>若仍 &lt; 70 mg/dL，再補充 15 g；若長效胰島素作用強或使用幫浦，建議持續追蹤確認有無反覆下降。</li>
           <li>意識不清或無法吞嚥：<strong>禁止餵食</strong>，依計畫使用 Glucagon 並立即送醫。</li>
@@ -907,7 +914,7 @@ const PAGES = {
     const trend = st.latest ? st.latest.trend : '→';
     const highCnt = state.glucoseLogs.filter(l => Number(l.value) > 180).length;
     const lowCnt = state.glucoseLogs.filter(l => Number(l.value) < 70).length;
-    const exMin = state.exerciseLogs.reduce((a,b)=>a+Number(b.duration||0),0);
+    const exMin = state.exerciseLogs.filter(x => x.date === today()).reduce((a,b)=>a+Number(b.duration||0),0);
     return `
       <div class="breadcrumb">首頁 / 今日照護儀表板</div>
       <h1 class="page-title">今日糖尿病照護儀表板（範例與本機紀錄）</h1>
@@ -929,7 +936,7 @@ const PAGES = {
       <h2>今日備註（自動存於本機）</h2>
       <textarea style="width:100%;min-height:70px;padding:10px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text)" oninput="state.noteToday=this.value;saveState()">${state.noteToday}</textarea>
       <div style="margin-top:14px;font-size:12.5px;color:var(--muted)">
-        醫學參考：<a href="https://diabetesjournals.org/care/article/49/Supplement_1/S297/163923/14-Children-and-Adolescents-Standards-of-Care-in" target="_blank">ADA Standards of Care 2026</a> ｜ <a href="https://www.ispad.org/" target="_blank">ISPAD Guidelines</a> ｜ <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC11835602/" target="_blank">ADA School Care</a>
+        醫學參考：<a href="https://diabetesjournals.org/care/article/50/Supplement_1/S334/173039/14-Children-and-Adolescents-Standards-of-Care-in" target="_blank">ADA Standards of Care 2027</a> ｜ <a href="https://www.ispad.org/" target="_blank">ISPAD Guidelines</a> ｜ <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC11835602/" target="_blank">ADA School Care</a>
       </div>`;
   },
 
@@ -1195,7 +1202,7 @@ const PAGES = {
         <div class="guide-card">
           <span class="guide-step-num">步驟 3</span>
           <div class="guide-svg-box"><svg viewBox="0 0 160 110" xmlns="http://www.w3.org/2000/svg"><rect x="36" y="20" width="44" height="72" rx="8" fill="#1e293b"/><rect x="40" y="28" width="36" height="54" rx="4" fill="#ccfbf1"/><text x="58" y="54" text-anchor="middle" font-size="11" font-weight="bold" fill="#0f766e">60</text><text x="58" y="66" text-anchor="middle" font-size="8" fill="#0f766e">分鐘暖機</text><circle cx="118" cy="56" r="14" fill="#ffffff" stroke="#0f766e" stroke-width="2.5"/><text x="118" y="60" text-anchor="middle" font-size="8.5" font-weight="bold" fill="#0f766e">CGM</text><text x="80" y="106" text-anchor="middle" font-size="9.5" fill="#475569">手機或讀取器靠近感應啟動</text></svg></div>
-          <h3>啟動與暖機 60 分鐘</h3><p>開啟亞培 App（或專用讀取器）啟動。新感測器需<strong>暖機 60 分鐘</strong>，暖機期間若有不適請改用指尖血糖機。</p>
+          <h3>啟動與暖機 60 分鐘</h3><p>開啟亞培 App（或專用讀取器）啟動。新感測器需<strong>暖機 60 分鐘</strong>；啟動後 12 小時內數值與症狀不符時用指尖血糖核對。配戴天數依型號（常見 14 天）。暖機期間若有不適請改用指尖血糖機。</p>
         </div>
         <div class="guide-card">
           <span class="guide-step-num">步驟 4</span>
@@ -1223,7 +1230,7 @@ const PAGES = {
     <div class="breadcrumb">04 血糖監控 / 每日血糖日誌</div>
     <h1 class="page-title">每日血糖日誌（本機儲存）</h1>
     <div class="form-row">
-      <div class="form-group"><label>日期</label><input type="date" id="glDate" value="${new Date().toISOString().slice(0,10)}"></div>
+      <div class="form-group"><label>日期</label><input type="date" id="glDate" value="${today()}"></div>
       <div class="form-group"><label>時間</label><input type="time" id="glTime" value="12:00"></div>
       <div class="form-group"><label>時段</label><select id="glSlot"><option>起床</option><option>早餐前</option><option>早餐後</option><option>午餐前</option><option>午餐後</option><option>晚餐前</option><option>晚餐後</option><option>睡前</option><option>凌晨</option></select></div>
       <div class="form-group"><label>血糖</label><input type="number" id="glVal" placeholder="135"></div>
@@ -1252,7 +1259,7 @@ const PAGES = {
       <tr><td><strong>主要任務</strong></td><td>維持 24 小時基礎需求，穩定兩餐間與夜間空腹血糖</td><td>壓制餐後血糖上升，或依醫囑校正偏高血糖</td></tr>
       <tr><td><strong>注射時機</strong></td><td><strong>每天固定同一時間</strong></td><td><strong>餐前約 5–15 分鐘</strong>（速效）或 30 分鐘（短效）</td></tr>
       <tr><td><strong>建議注射部位</strong></td><td><strong>大腿外側、臀部外上方</strong></td><td><strong>腹部</strong>（避開肚臍 5cm）</td></tr>
-      <tr><td><strong>部位輪替提醒</strong></td><td colspan="2">長效與短效建議分開不同區域輪替，每次落針距離上次至少 <strong>1–2 公分</strong>，避免脂肪增生硬塊。</td></tr>
+      <tr><td><strong>部位輪替提醒</strong></td><td colspan="2">長效與短效建議分開不同區域輪替，每次落針距離上次至少 <strong>1–2 公分</strong>，兒童青少年常用 4 mm 短針頭，不在硬塊處注射，避免脂肪增生硬塊。</td></tr>
     </table></div>
     <div class="callout"><strong>保存提醒：</strong>未開封胰島素筆需<strong>冷藏於 2–8°C</strong>（不可冷凍）；已開封使用中的筆放在陰涼室溫即可，並註記開封日期，多數品牌建議於 <strong>28 天內</strong>用完。</div>
     <button class="btn-primary" onclick="openPage('05-sites')">前往注射部位互動圖與輪替 →</button>`,
@@ -1276,7 +1283,7 @@ const PAGES = {
   '06-meals30': () => `
     <div class="breadcrumb">06 糖尿病飲食 / 100道餐點設計</div>
     <h1 class="page-title">13歲青少年專屬 100 道餐點設計</h1>
-    <div class="callout">目的不是挨餓或極端限醣，而是<strong>碳水穩定、蛋白質充足、搭配胰島素與生長發育需求</strong>。</div>
+    <div class="callout">碳水與熱量為估計值；打胰島素請依實際秤重（熟飯每 40 g 約 15 g 醣）計算。目的不是挨餓或極端限醣，而是<strong>碳水穩定、蛋白質充足、搭配胰島素與生長發育需求</strong>。</div>
     <div class="form-row">${['全部','早餐','午餐','晚餐','點心'].map(c=>`<button class="btn-outline" onclick="renderMeals30('${c}')">${c}</button>`).join('')}</div>
     <div class="table-wrap"><table><thead><tr><th>#</th><th>餐別</th><th>餐點名稱</th><th>碳水</th><th>熱量</th><th>GI</th><th>照護重點</th></tr></thead><tbody id="meals30Body"></tbody></table></div>`,
 
@@ -1286,7 +1293,7 @@ const PAGES = {
   '07-exercise': () => `
     <div class="breadcrumb">07 運動與日常生活 / 運動紀錄</div>
     <h1 class="page-title">運動前／中／後注意事項與紀錄</h1>
-    <div class="callout danger">血糖明顯升高且伴隨酮體時，不應進行劇烈運動；出現噁心、嘔吐、腹痛、喘或嗜睡立即就醫。</div>
+    <div class="callout danger">血糖明顯升高且伴隨酮體時，不應進行劇烈運動；出現噁心、嘔吐、腹痛、喘或嗜睡立即就醫。<br><strong>運動前建議血糖 90–270 mg/dL。</strong>低於 90 先補充醣類；低於 70 先處理低血糖；低於 54 當次不要運動。超過 270 要驗酮：血酮 ≥ 1.5 禁止運動，0.6–1.4 先依醫囑處理、延後運動。運動後與當晚仍要留意延遲性低血糖。</div>
     <div class="form-row">
       <div class="form-group"><label>項目</label><input id="exName" value="快走散步"></div>
       <div class="form-group"><label>分鐘</label><input type="number" id="exMin" value="30"></div>
@@ -1302,9 +1309,9 @@ const PAGES = {
     <div class="breadcrumb">09 學校生活 / 給老師的衛教手冊</div>
     <h1 class="page-title">學校生活與緊急照護計畫</h1>
     <ul><li>上課／考試允許必要血糖監測與低血糖處理。</li><li>學校緊急照護包：血糖機、CGM 設備、快補糖食物、胰島素、注射用品、緊急處置計畫與升糖素（必要時）。</li></ul>`,
-  '10-hypo': () => `<div class="breadcrumb">10 緊急狀況 / 低血糖</div><h1 class="page-title">低血糖處理（15-15 原則）</h1><div class="callout danger">血糖 &lt; 70 mg/dL：補充 15g 快速糖分 → 等 15 分鐘複測；若仍低於 70 mg/dL 再補充一次 15g 並追蹤是否反覆下降。意識不清勿灌食，立即送醫或依醫囑使用升糖素。</div>`,
-  '10-dka': () => `<div class="breadcrumb">10 緊急狀況 / 高血糖與酮酸中毒</div><h1 class="page-title">高血糖、酮體升高、DKA 與生病日</h1><p>生病日不可自行停用長效胰島素；出現噁心、嘔吐、腹痛、呼吸急促或嗜睡立即就醫。</p>`,
-  '11-follow': () => `<div class="breadcrumb">11 長期追蹤 / 追蹤項目</div><h1 class="page-title">長期追蹤項目</h1><p>每 3 個月追蹤 HbA1c 與生長發育；依醫囑追蹤 C-peptide、胰臟自體抗體、腎功能、眼睛檢查、甲狀腺與血脂。</p>`
+  '10-hypo': () => `<div class="breadcrumb">10 緊急狀況 / 低血糖</div><h1 class="page-title">低血糖處理（15-15 原則）</h1><ol><li>血糖 &lt; 70 mg/dL 且意識清楚：馬上吃快速糖。體重 50 公斤以上約 <strong>15 g</strong>；未滿 50 公斤約每公斤 0.3 g（例：40 公斤約 12 g）。首選葡萄糖片／膠，或果汁、含糖汽水約 150 mL。不要用巧克力（吸收慢）。</li><li>15 分鐘後複測，仍 &lt; 70 就再吃一次。</li><li>回升後若離下一餐還久，補一份含醣點心，並持續監測。</li></ol><div class="callout warn"><strong>昏迷、抽搐或無法吞嚥：</strong>不可灌食。讓她側躺、施打升糖素（Glucagon），立刻打 119。家長與學校要事先學會升糖素用法。血糖 &lt; 54 mg/dL 屬嚴重警訊，事後要回報醫療團隊。</div>`,
+  '10-dka': () => `<div class="breadcrumb">10 緊急狀況 / 高血糖與酮酸中毒</div><h1 class="page-title">高血糖、酮體、DKA 與生病日</h1><p>生病、嘔吐、腹痛，或血糖持續 &gt; 250 mg/dL 時要驗酮體（血酮比尿酮準），每 1–2 小時測血糖與酮體，多喝水。<strong>即使吃不下，也不可自行停基礎胰島素</strong>；血糖不高也可能有酮酸中毒。</p><div class="table-wrap"><table><tr><th>血酮 mmol/L</th><th>處理</th></tr><tr><td>&lt; 0.6</td><td>正常，照生病日計畫監測</td></tr><tr><td>0.6–1.4</td><td>聯絡醫療團隊，依計畫補水、追加胰島素，複測</td></tr><tr><td>1.5–2.9</td><td>高風險：立即聯絡醫療團隊，聯絡不上就去急診</td></tr><tr><td>≥ 3.0</td><td>直接去急診</td></tr></table></div><div class="callout warn"><strong>不論數值，有以下情況立即就醫：</strong>持續嘔吐或無法喝水、腹痛、呼吸深快、呼吸有水果味、嗜睡或意識改變。</div>`,
+  '11-follow': () => `<div class="breadcrumb">11 長期追蹤 / 追蹤項目</div><h1 class="page-title">長期追蹤項目與目標</h1><h2>常見控糖目標（個人目標以醫師設定為準）</h2><ul><li>HbA1c &lt; 7%</li><li>CGM：70–180 mg/dL 時間 &gt; 70%；&lt; 70 的時間 &lt; 4%；&lt; 54 的時間 &lt; 1%</li></ul><h2>追蹤時程</h2><ul><li>每 3 個月：HbA1c、身高體重與生長發育。每次回診：血壓、注射部位。</li><li>腎臟（尿液白蛋白／肌酸酐比）：第二型確診時起每年；第一型在病程滿 5 年且青春期或滿 11 歲後每年。</li><li>眼底：第二型確診時或不久後起每年；第一型通常病程 3–5 年後開始。</li><li>血脂、肝功能、甲狀腺、乳糜瀉、情緒篩檢：依類型與醫囑。</li></ul>`
 };
 
 function renderMeals30(cat) {
@@ -1344,7 +1351,7 @@ function addGlucoseLog() {
   saveState(); openPage('04-log');
 }
 function addExLog() {
-  state.exerciseLogs.push({ date: new Date().toISOString().slice(0,10), activity: document.getElementById('exName').value, duration: Number(document.getElementById('exMin').value||0), preBG: Number(document.getElementById('exPre').value||0), postBG: Number(document.getElementById('exPost').value||0) });
+  state.exerciseLogs.push({ date: today(), activity: document.getElementById('exName').value, duration: Number(document.getElementById('exMin').value||0), preBG: Number(document.getElementById('exPre').value||0), postBG: Number(document.getElementById('exPost').value||0) });
   saveState(); openPage('07-exercise');
 }
 function importCGMCsv(e) {
@@ -1355,7 +1362,7 @@ function importCGMCsv(e) {
     r.result.split(/\r?\n/).forEach(line => {
       const m = line.match(/(\d{1,2}:\d{2}).*?,(\d{2,3})/);
       if (m && Number(m[2])>=35 && Number(m[2])<=500) {
-        state.glucoseLogs.push({ date: new Date().toISOString().slice(0,10), time: m[1], slot: 'CGM', value: Number(m[2]), trend: '→', carbs: 0, note: 'CSV' });
+        state.glucoseLogs.push({ date: today(), time: m[1], slot: 'CGM', value: Number(m[2]), trend: '→', carbs: 0, note: 'CSV' });
         n++;
       }
     });
@@ -1464,7 +1471,8 @@ function collapseSidebar() {
 (function bindContentAutoCollapse() {
   const mainEl = document.getElementById('mainContent');
   if (!mainEl) return;
-  mainEl.addEventListener('pointerdown', () => collapseSidebar(), { passive: true });
+  mainEl.addEventListener('click', () => collapseSidebar());
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') collapseSidebar(); });
 })();
 
 renderTree();
