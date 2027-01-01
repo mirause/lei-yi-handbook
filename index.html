@@ -299,6 +299,10 @@
 <script>
 const STORAGE_KEY = 'teen_dm_handbook_v5';
 const defaultState = {
+  insulinLogs: [],
+  metrics: [],
+  events: [],
+  meds: { short: '', long: '', locked: false },
   theme: 'light',
   glucoseLogs: [
     { date: '2026-12-29', time: '07:00', slot: '起床', value: 223, trend: '→', carbs: 0, insulin: '初診空腹', note: 'HbA1c 11.7%' },
@@ -391,6 +395,10 @@ function importData(e) {
           ...parsed,
           glucoseLogs: mergedLogs,
           exerciseLogs: mergedEx,
+          insulinLogs: uniq([...(state.insulinLogs || []), ...(Array.isArray(parsed.insulinLogs) ? parsed.insulinLogs : [])]),
+          metrics: uniq([...state.metrics, ...(Array.isArray(parsed.metrics) ? parsed.metrics : [])]),
+          events: uniq([...state.events, ...(Array.isArray(parsed.events) ? parsed.events : [])]),
+          meds: state.meds.locked ? state.meds : (parsed.meds || state.meds),
           teachBackChecks: { ...(state.teachBackChecks || {}), ...(parsed.teachBackChecks || {}) }
         };
       } else {
@@ -690,6 +698,7 @@ const TREE_DATA = [
   ]}
 ];
 
+TREE_DATA.unshift(...TREE_DATA.splice(TREE_DATA.findIndex(g => g.folder === '★ 常用入口'), 1));
 function renderTree(q = '') {
   const box = document.getElementById('treeContainer');
   const kw = q.trim().toLowerCase();
@@ -721,8 +730,212 @@ function openPage(id) {
   if (id === '06-converter') { calcGrainConv(); calcMixPot(); }
 }
 
+
+const SLOTS = ['起床','早餐前','早餐後','午餐前','午餐後','晚餐前','晚餐後','睡前','凌晨','其他'];
+let viewDate = '';
+const MEDS = {
+  short: ['NovoRapid 諾和瑞', 'Fiasp', 'Humalog 優泌樂', 'Apidra 愛胰達', 'Actrapid（一般短效）', 'Humulin R（一般短效）'],
+  long: ['Lantus 蘭德仕', 'Toujeo 糖德仕', 'Tresiba 諾胰保']
+};
+function setMed(k, name) {
+  if (state.meds.locked) return;
+  if (name === '+') name = (prompt('輸入藥名（照藥袋或筆身標示）') || '').trim() || state.meds[k];
+  state.meds = { ...state.meds, [k]: name }; saveState(); refreshDash();
+}
+function toggleLock() {
+  if (state.meds.locked && !confirm('解鎖後可以改藥名、刪除紀錄，確定嗎？')) return;
+  state.meds = { ...state.meds, locked: !state.meds.locked }; saveState(); refreshDash();
+}
+let chartType = '血糖', chartDays = 14;
+function chartPanel() {
+  const opts = (list, cur) => list.map(([v,t]) => `<option value="${v}" ${String(cur)===String(v)?'selected':''}>${t}</option>`).join('');
+  const sel = 'padding:8px;font-size:16px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text)';
+  const from = chartDays && chartType !== '糖化血色素' ? new Date(Date.now() - (chartDays-1)*864e5).toLocaleDateString('sv-SE') : '';
+  const pick = (a) => a.filter(l => l.date >= from);
+  const daily = (a, f) => { const m = {}; pick(a).forEach(l => m[l.date] = (m[l.date]||0) + Number(f(l))); return Object.entries(m).filter(e => e[1] > 0).sort().map(([d,y]) => ({ d, y })); };
+  const points = (a, f) => pick(a).map(l => ({ d: l.date, t: l.time, y: Number(f(l)) })).sort((p,q) => (p.d+p.t).localeCompare(q.d+q.t));
+  const ins = k => state.insulinLogs.filter(l => l.kind === k);
+  const met = k => state.metrics.filter(l => l.type.startsWith(k));
+  const data = {
+    '血糖': () => points(state.glucoseLogs, l => l.value),
+    '短效每日總量': () => daily(ins('短效'), l => l.units),
+    '長效每日總量': () => daily(ins('長效'), l => l.units),
+    '醣量每日總量': () => daily([...met('醣量'), ...state.glucoseLogs.map(l => ({ date:l.date, value:l.carbs||0 }))], l => l.value),
+    '血酮': () => points(met('血酮'), l => l.value),
+    '體重': () => points(met('體重'), l => l.value),
+    '糖化血色素': () => points(met('糖化'), l => l.value),
+    '運動每日分鐘': () => daily(state.exerciseLogs, l => l.duration)
+  }[chartType]();
+  return `<h2>數據圖表</h2>
+  <select onchange="chartType=this.value;refreshDash()" style="${sel}">${opts(['血糖','糖化血色素','短效每日總量','長效每日總量','醣量每日總量','血酮','體重','運動每日分鐘'].map(x=>[x,x]), chartType)}</select>
+  <select onchange="chartDays=Number(this.value);refreshDash()" style="${sel}">${opts([[7,'近 7 天'],[14,'近 14 天'],[30,'近 30 天'],[0,'全部']], chartDays)}</select>
+  ${svgChart(data)}`;
+}
+function svgChart(data) {
+  if (!data.length) return '<p>這段期間沒有資料</p>';
+  const bg = chartType === '血糖', ys = data.map(p => p.y);
+  const max = Math.max(...ys, bg ? 200 : 1) * 1.1, n = data.length;
+  const x = i => 40 + (n === 1 ? 150 : i * 300 / (n-1)), y = v => 180 - v / max * 160;
+  const txt = (a,b,t,anchor) => `<text x="${a}" y="${b}" font-size="11" text-anchor="${anchor}" fill="currentColor">${t}</text>`;
+  const grid = [0, .5, 1].map(f => { const v = max*f, r = Math.round(v*10)/10; return `<line x1="32" x2="350" y1="${y(v)}" y2="${y(v)}" stroke="currentColor" opacity=".2"/>${txt(28, y(v)+4, r, 'end')}`; }).join('');
+  const band = bg ? `<rect x="32" width="318" y="${y(180)}" height="${y(70)-y(180)}" fill="#22c55e" opacity=".15"/>` : '';
+  const line = `<polyline fill="none" stroke="var(--accent)" stroke-width="2" points="${data.map((p,i)=>`${x(i)},${y(p.y)}`).join(' ')}"/>`;
+  const dots = data.map((p,i) => `<circle cx="${x(i)}" cy="${y(p.y)}" r="4" fill="${bg && p.y < 70 ? '#dc2626' : bg && p.y > 180 ? '#ea580c' : 'var(--accent)'}"><title>${escapeHtml(p.d+' '+(p.t||''))}：${p.y}</title></circle>${n <= 10 ? txt(x(i), y(p.y)-8, p.y, 'middle') : ''}`).join('');
+  return `<svg viewBox="0 0 360 200" style="width:100%;max-width:900px;display:block;margin-top:8px">${grid}${band}${line}${dots}${txt(32,196,escapeHtml(data[0].d.slice(5)),'start')}${txt(350,196,escapeHtml(data[n-1].d.slice(5)),'end')}</svg>`;
+}
+let calMonth = '', calDay = '';
+const EVENT_TYPES = ['看診','拿藥','抽血／檢查','買血糖機／耗材','衛教課','其他'];
+function calendarPanel() {
+  const day = calDay || today(), month = calMonth || day.slice(0,7);
+  const [Y,M] = month.split('-').map(Number);
+  const first = new Date(Y, M-1, 1).getDay(), last = new Date(Y, M, 0).getDate();
+  const box = 'width:100%;box-sizing:border-box;padding:9px;font-size:16px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text)';
+  const btn = 'padding:8px 0;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);min-width:0';
+  let cells = '日一二三四五六'.split('').map(w => `<div style="text-align:center;font-size:12px">${w}</div>`).join('') + '<div></div>'.repeat(first);
+  for (let n = 1; n <= last; n++) {
+    const d = `${month}-${String(n).padStart(2,'0')}`;
+    const dots = state.events.filter(e => e.date === d && !e.done).slice(0,3).map(e => `<span style="color:${color(e)}">●</span>`).join('');
+    cells += `<button onclick="calDay='${d}';refreshDash()" style="${btn};${d===today()?'font-weight:bold;':''}${d===day?'outline:2px solid var(--accent);':''}">${n}<br><span style="font-size:9px">${dots||'&nbsp;'}</span></button>`;
+  }
+  const row = (e) => editing === e ? editRow('events', state.events.indexOf(e), 3) : `<tr><td style="border-left:8px solid ${color(e)}">${escapeHtml(e.date.slice(5))}<br>${escapeHtml(e.time||'')}</td><td style="${e.done?'text-decoration:line-through;opacity:.6':''}"><strong>${escapeHtml(e.type)}</strong> ${escapeHtml(e.title||'')}</td><td><button onclick="toggleEvent(${state.events.indexOf(e)})">${e.done?'取消完成':'完成'}</button> ${actions('events', state.events.indexOf(e))}</td></tr>`;
+  const table = (list, empty) => `<div class="table-wrap"><table>${list.map(row).join('') || `<tr><td>${empty}</td></tr>`}</table></div>`;
+  const sorted = [...state.events].sort((a,b) => (a.date+a.time).localeCompare(b.date+b.time));
+  const todo = sorted.filter(e => !e.done);
+  return `<h2 id="calTop">行事曆</h2>
+  <div style="display:flex;justify-content:space-between;align-items:center"><button onclick="moveMonth(-1)" style="${btn};width:44px">‹</button><strong>${Y} 年 ${M} 月</strong><button onclick="moveMonth(1)" style="${btn};width:44px">›</button></div>
+  <div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin:8px 0">${cells}</div>
+  <h3>${day} 新增事件</h3>
+  <select id="evType" style="${box}">${EVENT_TYPES.map(t=>`<option>${t}</option>`).join('')}</select>
+  <input id="evTitle" placeholder="說明（例：回診、領胰島素、買試紙）" style="${box};margin-top:6px">
+  <input id="evTime" type="time" aria-label="時間" style="${box};margin-top:6px">
+  <div style="display:grid;grid-template-columns:repeat(8,1fr);gap:6px;margin-top:8px">${COLORS.map((c,i)=>`<button class="swatch" aria-label="顏色 ${i+1}" onclick="evColor='${c}';document.querySelectorAll('.swatch').forEach(b=>b.style.outline='none');this.style.outline='3px solid var(--text)'" style="height:32px;border:0;border-radius:6px;background:${c};outline:${c===evColor?'3px solid var(--text)':'none'}"></button>`).join('')}</div>
+  <button onclick="addEvent('${day}')" style="width:100%;margin:8px 0;padding:11px;font-size:16px;border:0;border-radius:8px;background:var(--accent);color:#fff">加入行事曆</button>
+  ${table(sorted.filter(e => e.date === day), '這天沒有事件')}
+  <h3>逾期未完成</h3>${table(todo.filter(e => e.date < today()), '沒有')}
+  <h3>接下來的事項</h3>${table(todo.filter(e => e.date >= today()).slice(0,5), '沒有')}`;
+}
+const COLORS = ['#dc2626','#ea580c','#d97706','#ca8a04','#65a30d','#16a34a','#059669','#0d9488','#0891b2','#0284c7','#2563eb','#4f46e5','#7c3aed','#c026d3','#db2777','#64748b'];
+let evColor = COLORS[10], editing = null;
+const unlocked = new Set();
+const color = e => COLORS.includes(e.color) ? e.color : COLORS[10];
+function actions(key, i) {
+  const r = state[key][i];
+  return unlocked.has(r)
+    ? `<button onclick="editing=state['${key}'][${i}];refreshDash()">修改</button> <button onclick="deleteRecord('${key}',${i})">刪除</button> <button onclick="unlocked.delete(state['${key}'][${i}]);refreshDash()">鎖定</button>`
+    : `<button onclick="unlocked.add(state['${key}'][${i}]);refreshDash()">🔒 解鎖</button>`;
+}
+const FIELDS = { glucoseLogs:[['date','date','日期'],['time','time','時間'],['value','number','血糖'],['note','text','備註']], insulinLogs:[['date','date','日期'],['time','time','時間'],['units','number','單位'],['note','text','備註']], metrics:[['date','date','日期'],['time','time','時間'],['value','number','數值'],['note','text','備註']], exerciseLogs:[['date','date','日期'],['activity','text','項目'],['duration','number','分鐘']], events:[['date','date','日期'],['time','time','時間'],['title','text','說明']] };
+function editRow(key, i, cols) {
+  const r = state[key][i];
+  return `<tr><td colspan="${cols}">${FIELDS[key].map(([f,t,label]) => `<label style="display:block">${label}<input id="ed_${f}" type="${t}" step="any" value="${escapeHtml(String(r[f] ?? ''))}" style="width:100%;box-sizing:border-box;font-size:16px;padding:6px"></label>`).join('')}<button onclick="saveEdit('${key}',${i})">儲存並鎖定</button> <button onclick="editing=null;refreshDash()">取消</button></td></tr>`;
+}
+function saveEdit(key, i) {
+  const r = state[key][i], next = { ...r };
+  for (const [f,t] of FIELDS[key]) {
+    const v = document.getElementById('ed_' + f).value.trim();
+    if (f === 'date' && !v) return alert('請填日期');
+    if (t === 'number' && !(v !== '' && Number(v) >= 0)) return alert('請填正確的數值');
+    next[f] = t === 'number' ? Number(v) : v;
+  }
+  if (key === 'glucoseLogs' && !(next.value >= 20 && next.value <= 600)) return alert('血糖請填 20–600');
+  if (key === 'insulinLogs' && !(next.units > 0 && next.units <= 100)) return alert('胰島素單位請確認');
+  state[key][i] = next; unlocked.delete(r); editing = null; saveState(); refreshDash();
+}
+function moveMonth(step) {
+  const [Y,M] = (calMonth || calDay || today()).split('-').map(Number);
+  calMonth = new Date(Y, M-1+step, 1).toLocaleDateString('sv-SE').slice(0,7);
+  calDay = calMonth + '-01'; refreshDash();
+}
+function addEvent(date) {
+  const v = id => document.getElementById(id).value.trim();
+  state.events.push({ date, time: v('evTime'), type: v('evType'), title: v('evTitle'), color: evColor, done: false });
+  saveState(); refreshDash();
+}
+function toggleEvent(i) { state.events[i].done = !state.events[i].done; saveState(); refreshDash(); }
+function sortedGlucose() { return [...state.glucoseLogs].sort((a,b) => (a.date+a.time).localeCompare(b.date+b.time)); }
+function recordPanel() {
+  const day = viewDate || today(), now = new Date().toTimeString().slice(0,5);
+  const ins = state.insulinLogs || [];
+  const rows = [
+    ...state.glucoseLogs.map((l,i) => ({ ...l, key:'glucoseLogs', i, text:`血糖 <strong>${Number(l.value)}</strong> mg/dL`, extra:l.slot })),
+    ...ins.map((l,i) => ({ ...l, key:'insulinLogs', i, text:`${l.kind === '長效' ? '長效' : '短效'} <strong>${Number(l.units)}</strong> 單位`, extra:l.med||'' })),
+    ...state.metrics.map((l,i) => ({ ...l, key:'metrics', i, text:`${escapeHtml(String(l.type))} <strong>${Number(l.value)}</strong>`, extra:'' })),
+    ...state.exerciseLogs.map((l,i) => ({ ...l, time:l.time||'', key:'exerciseLogs', i, text:`運動 <strong>${Number(l.duration)}</strong> 分鐘`, extra:l.activity }))
+  ].filter(r => r.date === day).sort((a,b) => a.time.localeCompare(b.time));
+  const total = k => ins.filter(l => l.date === day && l.kind === k).reduce((a,l) => a + Number(l.units), 0);
+  const box = 'width:100%;box-sizing:border-box;padding:9px;font-size:16px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text)';
+  const field = (label, html) => `<label style="font-size:13px">${label}${html}</label>`;
+  const md = state.meds, lock = md.locked ? 'disabled' : '';
+  const pick = (k) => { const list = md[k] && !MEDS[k].includes(md[k]) ? [...MEDS[k], md[k]] : MEDS[k]; return `<select ${lock} onchange="setMed('${k}',this.value)" style="${box}"><option value="">請選擇</option>${list.map(n=>`<option value="${escapeHtml(n)}" ${md[k]===n?'selected':''}>${escapeHtml(n)}</option>`).join('')}<option value="+">其他（自行輸入）</option></select>`; };
+  return `<button onclick="document.getElementById('calTop').scrollIntoView()" style="padding:9px 14px">📅 行事曆</button>
+  <h2>我的胰島素 ${md.locked?'🔒':''}</h2>
+  ${field('短效／速效藥名', pick('short'))}${field('長效藥名', pick('long'))}
+  <button onclick="toggleLock()" style="margin-top:8px;padding:9px 14px">${md.locked?'🔒 已鎖定（按此解鎖）':'🔓 鎖定藥名與紀錄'}</button>
+  <h2>記錄血糖與胰島素</h2>
+  <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
+    ${field('日期', `<input id="rDate" type="date" value="${day}" onchange="viewDate=this.value;refreshDash()" style="${box}">`)}
+    ${field('時間', `<input id="rTime" type="time" value="${now}" style="${box}">`)}
+    ${field('血糖 mg/dL', `<input id="rBG" type="number" inputmode="numeric" style="${box}">`)}
+    ${field('時段', `<select id="rSlot" style="${box}">${SLOTS.map(x=>`<option>${x}</option>`).join('')}</select>`)}
+    ${field('短效（單位）', `<input id="rShort" type="number" inputmode="decimal" step="0.5" min="0" style="${box}">`)}
+    ${field('長效（單位）', `<input id="rLong" type="number" inputmode="decimal" step="0.5" min="0" style="${box}">`)}
+    ${field('醣量（g）', `<input id="rCarb" type="number" inputmode="decimal" min="0" style="${box}">`)}
+    ${field('血酮 mmol/L', `<input id="rKet" type="number" inputmode="decimal" step="0.1" min="0" style="${box}">`)}
+    ${field('糖化血色素 %', `<input id="rA1c" type="number" inputmode="decimal" step="0.1" style="${box}">`)}
+    ${field('體重 kg', `<input id="rWt" type="number" inputmode="decimal" step="0.1" min="0" style="${box}">`)}
+  </div>
+  ${field('備註（餐點、部位、症狀）', `<input id="rNote" style="${box}">`)}
+  <button onclick="saveRecord()" style="width:100%;margin:10px 0;padding:11px;font-size:16px;border:0;border-radius:8px;background:var(--accent);color:#fff">儲存紀錄</button>
+  <p><strong>${day}</strong>：短效共 ${total('短效')} 單位｜長效共 ${total('長效')} 單位</p>
+  <div class="table-wrap"><table><tr><th>時間</th><th>紀錄</th><th>備註</th><th></th></tr>
+  ${rows.map(r => editing === state[r.key][r.i] ? editRow(r.key, r.i, 4) : `<tr><td>${escapeHtml(String(r.time))}</td><td>${r.text}<br><small>${escapeHtml(String(r.extra||''))}</small></td><td>${escapeHtml(String(r.note||''))}</td><td>${actions(r.key, r.i)}</td></tr>`).join('') || '<tr><td colspan="4">這天還沒有紀錄</td></tr>'}
+  </table></div>
+  <p style="font-size:12.5px;color:var(--muted)">劑量依醫囑施打，這裡只做紀錄。資料只存在這台裝置的瀏覽器，請定期按「匯出」備份。<button ${lock} onclick="clearSamples()">清除範例血糖</button></p>`;
+}
+function refreshDash() {
+  const m = document.getElementById('mainContent'), y = m.scrollTop;
+  openPage('dashboard'); m.scrollTop = y;
+}
+function saveRecord() {
+  const v = id => document.getElementById(id).value.trim();
+  const date = v('rDate'), time = v('rTime'), note = v('rNote');
+  const bg = v('rBG') === '' ? null : Number(v('rBG'));
+  const doses = [['短效', v('rShort')], ['長效', v('rLong')]].filter(d => d[1] !== '').map(d => [d[0], Number(d[1])]);
+  if (!date || !time) return alert('請填日期和時間');
+  const extra = [['醣量 g','rCarb',500],['血酮 mmol/L','rKet',20],['體重 kg','rWt',300],['糖化血色素 %','rA1c',20]].filter(x => v(x[1]) !== '').map(x => ({ date, time, type:x[0], value:Number(v(x[1])), max:x[2], note }));
+  if (bg === null && !doses.length && !extra.length) return alert('請至少填一項數據');
+  if (extra.some(x => !(x.value >= 0 && x.value <= x.max))) return alert('醣量、血酮或體重的數值請再確認');
+  if (doses.some(d => !state.meds[d[0] === '長效' ? 'long' : 'short'])) return alert('請先在上方選擇胰島素藥名');
+  if (bg !== null && !(bg >= 20 && bg <= 600)) return alert('血糖請填 20–600；儀器顯示 HI／LO 時請立即依醫囑處理');
+  if (doses.some(d => !(d[1] > 0 && d[1] <= 100))) return alert('胰島素單位請確認（大於 0、不超過 100）');
+  state.insulinLogs = state.insulinLogs || [];
+  for (const [kind, units] of doses) {
+    const same = state.insulinLogs.find(l => l.date === date && l.kind === kind && (kind === '長效' || l.time === time));
+    if (same && !confirm(`${date} ${same.time} 已記錄${kind} ${same.units} 單位，確定再記一筆？`)) return;
+  }
+  doses.forEach(([kind, units]) => state.insulinLogs.push({ date, time, kind, units, note, med: state.meds[kind === '長效' ? 'long' : 'short'] }));
+  extra.forEach(({ max, ...x }) => state.metrics.push(x));
+  if (bg !== null) state.glucoseLogs.push({ date, time, slot: v('rSlot'), value: bg, trend: '→', carbs: 0, note });
+  viewDate = date; saveState(); refreshDash();
+  const ket = extra.find(x => x.type.startsWith('血酮'));
+  if (ket && ket.value >= 3) alert('血酮 3.0 以上：直接去急診！');
+  else if (ket && ket.value >= 1.5) alert('血酮偏高：立即聯絡醫療團隊，聯絡不上就去急診。');
+  else if (ket && ket.value >= 0.6) alert('血酮升高：聯絡醫療團隊，依計畫補水與複測。');
+  if (bg !== null && bg < 70) alert('低血糖！先吃快速糖（約 15 g；未滿 50 公斤約每公斤 0.3 g），15 分鐘後複測。意識不清不可餵食，打 119。');
+  else if (bg > 250) alert('血糖偏高：請驗血酮、喝水，依醫療團隊指示處理。');
+}
+function deleteRecord(key, i) {
+  if (!unlocked.has(state[key][i]) || !confirm('確定刪除這筆紀錄？')) return;
+  state[key].splice(i, 1); saveState(); refreshDash();
+}
+function clearSamples() {
+  if (state.meds.locked || !confirm('刪除內建的範例血糖紀錄？自己新增的會保留。')) return;
+  const demo = new Set(defaultState.glucoseLogs.map(x => JSON.stringify(x)));
+  state.glucoseLogs = state.glucoseLogs.filter(x => !demo.has(JSON.stringify(x))); saveState(); refreshDash();
+}
+
 function getTIRStats() {
-  const logs = state.glucoseLogs;
+  const logs = sortedGlucose();
   if (!logs.length) return { low:0, inRange:0, high:0, avg:0, latest:null };
   let low=0, inRange=0, high=0, sum=0;
   logs.forEach(l => { const v=Number(l.value); sum+=v; if(v<70)low++; else if(v<=180)inRange++; else high++; });
@@ -735,7 +948,7 @@ function drawGlucoseChart() {
   const ctx = c.getContext('2d');
   const w = c.width, h = c.height;
   ctx.clearRect(0,0,w,h);
-  const logs = state.glucoseLogs.slice(-16);
+  const logs = sortedGlucose().slice(-16);
   const pad = { l:42, r:20, t:20, b:32 };
   const pw = w-pad.l-pad.r, ph = h-pad.t-pad.b;
   const yOf = v => pad.t + ph - ((Math.max(40,Math.min(280,v))-40)/240)*ph;
@@ -919,19 +1132,26 @@ const PAGES = {
       <div class="breadcrumb">首頁 / 今日照護儀表板</div>
       <h1 class="page-title">今日糖尿病照護儀表板（範例與本機紀錄）</h1>
       <div class="callout"><strong>個案重點：</strong>13歲女生，初次確診高血糖（HbA1c <strong>11.7%</strong>、空腹血糖 <strong>223 mg/dL</strong>、尿糖 <strong>+++</strong>、目前<strong>無尿酮</strong>）。父母均有第二型糖尿病，但<strong>不能直接認定為第二型</strong>，正準備住院鑑別第一型、第二型、MODY及其他特殊型，並搭配亞培 CGM 與長／短效胰島素。</div>
+      ${recordPanel()}
       <div class="grid-4">
         <div class="stat-card"><div class="stat-label">最新紀錄血糖</div><div class="stat-value">${lv} <small style="font-size:13px">mg/dL ${trend}</small></div></div>
         <div class="stat-card"><div class="stat-label">平均血糖（本機）</div><div class="stat-value">${st.avg} <small style="font-size:13px">mg/dL</small></div></div>
         <div class="stat-card"><div class="stat-label">低血糖 / 高血糖次數</div><div class="stat-value">${lowCnt} / ${highCnt}</div></div>
         <div class="stat-card"><div class="stat-label">今日運動累積</div><div class="stat-value">${exMin} <small style="font-size:13px">分鐘</small></div></div>
       </div>
-      <h2>血糖趨勢圖（綠帶為 70–180 mg/dL 常見參考範圍）</h2>
-      <canvas id="cgmCanvas" width="900" height="240" style="width:100%;max-width:900px;background:var(--bg);border:1px solid var(--border);border-radius:8px;"></canvas>
+      ${chartPanel()}
+      ${calendarPanel()}
       <div class="tir-bar">
-        <div class="tir-low" style="width:${st.low}%">${st.low>8?'TBR '+st.low+'%':''}</div>
-        <div class="tir-in" style="width:${st.inRange}%">${st.inRange>12?'TIR '+st.inRange+'%':''}</div>
-        <div class="tir-high" style="width:${st.high}%">${st.high>8?'TAR '+st.high+'%':''}</div>
+        <div class="tir-low" style="width:${st.low}%">${st.low>8?'偏低 '+st.low+'%':''}</div>
+        <div class="tir-in" style="width:${st.inRange}%">${st.inRange>12?'達標 '+st.inRange+'%':''}</div>
+        <div class="tir-high" style="width:${st.high}%">${st.high>8?'偏高 '+st.high+'%':''}</div>
       </div>
+      <ul style="font-size:13px">
+        <li><strong>TBR 低於範圍</strong>（&lt; 70 mg/dL，偏低）：${st.low}%</li>
+        <li><strong>TIR 目標範圍內</strong>（70–180 mg/dL，達標）：${st.inRange}%</li>
+        <li><strong>TAR 高於範圍</strong>（&gt; 180 mg/dL，偏高）：${st.high}%</li>
+      </ul>
+      <p style="font-size:12.5px">這裡依本機紀錄的筆數估算；CGM 報告是依時間計算，兩者可能不同。</p>
       <p style="font-size:12.5px;color:var(--muted)">* 以上數值與目標區間僅供衛教介面展示，實際個人治療目標應由兒童內分泌醫療團隊設定。</p>
       <h2>今日備註（自動存於本機）</h2>
       <textarea style="width:100%;min-height:70px;padding:10px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text)" oninput="state.noteToday=this.value;saveState()">${state.noteToday}</textarea>
@@ -1221,7 +1441,7 @@ const PAGES = {
       <div class="callout danger"><strong>配戴注意：</strong>① <strong>時間延遲：</strong>CGM 比指尖血糖約慢 5–10 分鐘。② <strong>壓迫性低血糖：</strong>睡覺壓到感測器可能出現假性偏低，先翻身並用指尖血糖機確認。③ <strong>高劑量維生素 C</strong> 可能影響部分機型判讀。</div>
       <h2>三、血糖區間與趨勢曲線</h2>
       <canvas id="cgmCanvas" width="900" height="260" style="width:100%;max-width:900px;background:var(--bg);border:1px solid var(--border);border-radius:8px;"></canvas>
-      <div class="tir-bar"><div class="tir-low" style="width:${st.low}%">${st.low>8?'TBR '+st.low+'%':''}</div><div class="tir-in" style="width:${st.inRange}%">${st.inRange>12?'TIR '+st.inRange+'%':''}</div><div class="tir-high" style="width:${st.high}%">${st.high>8?'TAR '+st.high+'%':''}</div></div>
+      <div class="tir-bar"><div class="tir-low" style="width:${st.low}%">${st.low>8?'偏低 '+st.low+'%':''}</div><div class="tir-in" style="width:${st.inRange}%">${st.inRange>12?'達標 '+st.inRange+'%':''}</div><div class="tir-high" style="width:${st.high}%">${st.high>8?'偏高 '+st.high+'%':''}</div></div>
       <h2>匯入亞培 CGM CSV</h2>
       <input type="file" accept=".csv" onchange="importCGMCsv(event)">`;
   },
@@ -1244,7 +1464,7 @@ const PAGES = {
       ${state.glucoseLogs.slice().reverse().map((l,idx)=>{
         const rIdx = state.glucoseLogs.length-1-idx;
         const c = l.value<70?'badge-red':(l.value>180?'badge-yellow':'badge-green');
-        return `<tr><td>${l.date} ${l.time}</td><td>${l.slot}</td><td><span class="badge ${c}">${l.value}</span></td><td>${l.trend}</td><td>${l.carbs}g</td><td>${l.insulin||''} ${l.note||''}</td><td><button class="btn-outline" onclick="state.glucoseLogs.splice(${rIdx},1);saveState();openPage('04-log')">刪</button></td></tr>`;
+        return `<tr><td>${l.date} ${l.time}</td><td>${l.slot}</td><td><span class="badge ${c}">${l.value}</span></td><td>${l.trend}</td><td>${l.carbs}g</td><td>${l.insulin||''} ${l.note||''}</td><td><button class="btn-outline" onclick="viewDate=state.glucoseLogs[${rIdx}].date;openPage('dashboard')">改</button></td></tr>`;
       }).join('')}
     </table></div>`,
 
